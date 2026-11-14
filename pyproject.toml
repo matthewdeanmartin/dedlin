@@ -46,6 +46,7 @@ dependencies = [
 voice = ["pyttsx3>=2.90"]
 
 [project.urls]
+"Homepage" = "https://matthewdeanmartin.github.io/dedlin/"
 "Documentation" = "https://dedlin.readthedocs.io/en/latest/"
 "Bug Tracker" = "https://github.com/matthewdeanmartin/dedlin/issues"
 "Change Log" = "https://github.com/matthewdeanmartin/dedlin/blob/main/CHANGELOG.md"
@@ -85,7 +86,6 @@ dev = [
  "pydoctest>=0.1.22",
  "pdoc3>=0.10.0",
  "mdformat>=0.7.17",
- "linkcheckmd>=1.4.0",
  "codespell>=2.2.6",
  "pyenchant>=3.2.2",
  # build
@@ -94,7 +94,6 @@ dev = [
  "pylint",
  "black",
  "ruff",
- "pipreqs>=0.5.0",
  "deptry>=0.25.1",
  "gha-update; python_version >= '3.12'",
  "types-pywin32>=311.0.0.20260408",

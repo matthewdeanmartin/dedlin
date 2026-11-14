@@ -14,10 +14,8 @@ lint:
 
 .PHONY: check-links
 check-links:
-	@echo "Checking links in markdown files with linkcheckMarkdown"
-	@for file in $(FILES); do \
-		linkcheckMarkdown "$$file"; \
-	done
+	@echo "Checking documentation links with MkDocs"
+	@uv run --no-project --with-requirements docs/requirements.txt --no-build mkdocs build --strict
 
 .PHONY: check-style
 check-style:

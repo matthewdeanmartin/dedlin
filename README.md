@@ -4,8 +4,6 @@ Dedlin is an interactive line-by-line text editor and a DSL, similar to edlin or
 
 It is scriptable, which makes it useful for find, insert, replace, delete, and reorder operations on existing files.
 
-Soon it will support non-line number ranges, e.g. `"/Done/ DELETE`
-
 Dedlin extends on [edlin](https://en.wikipedia.org/wiki/Edlin) enough that it is not backwards compatible.
 
 I have made changes to make the app less user hostile than classic ed or edlin, but there is a `--vim_mode`
@@ -21,7 +19,7 @@ where all help, warnings, feedback will be suppressed.
 
 ## Installation
 
-Requires Python 3.13 or higher.
+Requires Python 3.14 or higher.
 
 Install globally in an isolated tool environment:
 
@@ -137,14 +135,9 @@ Sorted
 
 ## Project Links
 
+- [Homepage](https://matthewdeanmartin.github.io/dedlin/)
 - [GitHub](https://github.com/matthewdeanmartin/dedlin)
 - [PyPI](https://pypi.org/project/dedlin/)
 - [Documentation](https://dedlin.readthedocs.io/en/latest/)
 - [Bug Tracker](https://github.com/matthewdeanmartin/dedlin/issues)
 - [Change Log](https://github.com/matthewdeanmartin/dedlin/blob/main/CHANGELOG.md)
-
-## Python 3.15 verification (2026-10-04)
-
-96 tests pass on RC3 with Pydantic 2.14.0b2/core 2.49.0 prerelease wheels and on 3.14.7. Stable Pydantic remains wheel-blocked. Bound textstat \<1 because its major prerelease removed the statistics API used here. Existing Mistune 3 export compatibility is not yet published.
-
-Stable locks were refreshed with `uv lock --upgrade`. Dependency verification uses fresh environments and published wheels only; no source builds. Full developer tools still have wheel blockers (linkcheckmd or PyYAML); passing unit tests do not certify the full developer group. Evidence and details: `C:/github/python315_batch5_2026-10-04.md`. Human operators review and file any upstream bugs.

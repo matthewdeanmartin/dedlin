@@ -94,8 +94,8 @@ check_md:
 
 .PHONY: linkcheck
 linkcheck:
-	@echo "Checking links in markdown files"
-	$(VENV) linkcheckmarkdown README.md docs/*.md
+	@echo "Checking documentation links with MkDocs"
+	uv run --no-project --with-requirements docs/requirements.txt --no-build mkdocs build --strict
 
 .PHONY: tox
 tox:
@@ -117,11 +117,6 @@ check_changelog:
 	$(VENV) kaclm validate
 
 check_all: check_docs check_md check_spelling check_changelog
-
-.PHONY: pipreqs
-pipreqs:
-	@echo "Running pipreqs"
-	$(VENV) pipreqs dedlin --force --print
 
 .PHONY: deptry
 deptry:

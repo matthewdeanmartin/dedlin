@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10191d">
+  <meta name="description" content="{{ .Site.Params.description }}">
+  <title>{{ .Site.Title }}</title>
+  <link rel="canonical" href="{{ .Permalink }}">
+  <link rel="stylesheet" href="{{ "css/site.css" | relURL }}">
+</head>
+<body>
+  <header class="site-header wrap">
+    <a class="brand" href="{{ .Site.BaseURL }}" aria-label="Dedlin home"><span class="brand-mark">D<span class="cursor">_</span></span><span>dedlin</span></a>
+    <nav aria-label="Main navigation">
+      <a href="#how-it-works">How it works</a>
+      <a href="#workflows">Workflows</a>
+      <a href="https://dedlin.readthedocs.io/en/latest/">Documentation ↗</a>
+      <a href="https://github.com/matthewdeanmartin/dedlin">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="status-dot"></span> THE COMMAND-DRIVEN LINE EDITOR</p>
+        <h1>A direct line to <em>the edit.</em></h1>
+        <p class="lead">Open a file, address a line, make a change. Dedlin brings the compact feel of edlin to modern terminals, with commands you can reuse in scripts.</p>
+        <div class="hero-actions">
+          <a class="button primary" href="https://dedlin.readthedocs.io/en/latest/quick_start/">Start editing <span aria-hidden="true">↗</span></a>
+          <a class="button secondary" href="https://dedlin.readthedocs.io/en/latest/user_manual/">Command reference <span aria-hidden="true">↗</span></a>
+        </div>
+        <p class="install"><span>$</span> uv tool install dedlin <button type="button" data-copy="uv tool install dedlin" aria-label="Copy install command">Copy</button></p>
+        <p class="requirement">Requires Python 3.14 or newer. <a href="https://pypi.org/project/dedlin/">View on PyPI ↗</a></p>
+      </div>
+      <div class="terminal" aria-label="Example Dedlin editing session">
+        <div class="terminal-bar"><span class="terminal-dots"><i></i><i></i><i></i></span><span>groceries.txt — dedlin</span><span class="terminal-mode">EDIT MODE</span></div>
+        <div class="terminal-body">
+          <p><span class="prompt">? *</span> <span class="cmd">1,6 SORT</span></p>
+          <p class="muted">Sorted</p>
+          <p><span class="prompt">? *</span> <span class="cmd">1,6 LIST</span></p>
+          <ol class="lines"><li><span>bread</span></li><li><span>cabbage</span></li><li><span>carrots</span></li><li><span>coffee</span></li><li><span>ghost peppers</span></li><li><span>tortillas</span></li></ol>
+          <p><span class="prompt">? *</span> <span class="cmd">EXIT</span><span class="blink">▌</span></p>
+        </div>
+        <div class="terminal-footer"><span>6 LINES</span><span>ORDERED BY ONE COMMAND</span></div>
+      </div>
+    </section>
+
+    <section class="overview" id="how-it-works">
+      <div class="wrap">
+        <div class="section-heading"><span class="section-number">01 / THE IDEA</span><h2>Small commands.<br>Precise changes.</h2><p>Dedlin works on numbered lines, so the command says exactly where the edit goes. Keep the keyboard in your hands and the file in view.</p></div>
+        <div class="steps">
+          <article><span class="step-no">01</span><h3>Open a file</h3><p>Start an interactive session with <code>dedlin groceries.txt</code>.</p></article>
+          <article><span class="step-no">02</span><h3>Choose a range</h3><p>Use 1-based addresses like <code>1,6</code> to select the lines you want.</p></article>
+          <article><span class="step-no">03</span><h3>Give a command</h3><p><code>LIST</code>, <code>SORT</code>, <code>INSERT</code>, and more act on those lines.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="workflows wrap" id="workflows">
+      <div class="section-heading"><span class="section-number">02 / TWO WAYS TO WORK</span><h2>At the prompt.<br>Or in a script.</h2><p>Make a quick edit now, or put the same commands in a macro for the next file.</p></div>
+      <div class="workflow-grid">
+        <article class="workflow-card"><span class="card-icon">&gt;_</span><h3>Interactive editing</h3><p>Open a file and work through its lines in a terminal session. Great for focused fixes on a remote machine.</p><a href="https://dedlin.readthedocs.io/en/latest/quick_start/">Read the quick start <span aria-hidden="true">↗</span></a></article>
+        <article class="workflow-card"><span class="card-icon">{ }</span><h3>Repeatable changes</h3><p>Save commands as a macro and run them in headless mode when you need the same edit again.</p><a href="https://dedlin.readthedocs.io/en/latest/headless/">Explore headless mode <span aria-hidden="true">↗</span></a></article>
+      </div>
+    </section>
+
+    <section class="closing"><div class="wrap closing-inner"><div><span class="section-number">READY TO EDIT?</span><h2>Start with a file.</h2><p>The quick start takes you from insertion to a sorted, saved list.</p></div><a class="button primary" href="https://dedlin.readthedocs.io/en/latest/quick_start/">Open the quick start <span aria-hidden="true">↗</span></a></div></section>
+  </main>
+  <footer class="wrap"><span>Dedlin · A line editor for modern terminals</span><div><a href="https://dedlin.readthedocs.io/en/latest/">Docs</a><a href="https://github.com/matthewdeanmartin/dedlin">Source</a><a href="https://pypi.org/project/dedlin/">PyPI</a></div></footer>
+  <script src="{{ "js/site.js" | relURL }}" defer></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+baseURL = 'https://matthewdeanmartin.github.io/dedlin/'
+locale = 'en-US'
+title = 'Dedlin — a line editor for the terminal'
+disableKinds = ['taxonomy', 'term', 'RSS']
+
+[params]
+  description = 'Edit by line number. Repeat changes with macros.'

@@ -26,11 +26,8 @@ for file in $FILES; do
     npx "$MARKDOWNLINT" "$file" --ignore node_modules --ignore .git --ignore .idea
 done
 
-echo "Checking links in markdown files with linkcheckMarkdown"
-
-for file in $FILES; do
-    linkcheckMarkdown "$file"
-done
+echo "Checking documentation links with MkDocs"
+uv run --no-project --with-requirements docs/requirements.txt --no-build mkdocs build --strict
 
 
 echo "Checking with proselint"
