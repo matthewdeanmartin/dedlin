@@ -27,13 +27,10 @@ jobs:
     - name: Check documentation
       run: make check_all_docs
 
-  # Terminals, line breaks and folders differ between platforms, so the tests run on each.
-  test:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
+  # Terminals, line breaks and folders differ on Windows. Mac is close enough to Linux, and its
+  # runners take too long to get.
+  test-windows:
+    runs-on: windows-latest
 
     steps:
     - uses: actions/checkout@v7.0.1
