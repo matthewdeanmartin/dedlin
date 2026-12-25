@@ -15,6 +15,7 @@
     <nav aria-label="Main navigation">
       <a href="#how-it-works">How it works</a>
       <a href="#workflows">Workflows</a>
+      <a href="#safety">Safety</a>
       <a href="https://dedlin.readthedocs.io/en/latest/">Documentation ↗</a>
       <a href="https://github.com/matthewdeanmartin/dedlin">GitHub ↗</a>
     </nav>
@@ -25,7 +26,7 @@
       <div class="hero-copy">
         <p class="eyebrow"><span class="status-dot"></span> THE COMMAND-DRIVEN LINE EDITOR</p>
         <h1>A direct line to <em>the edit.</em></h1>
-        <p class="lead">Open a file, address a line, make a change. Dedlin brings the compact feel of edlin to modern terminals, with commands you can reuse in scripts.</p>
+        <p class="lead">Open a file, address a line, make a change. Dedlin brings the compact feel of edlin to modern terminals on Windows, Mac and Linux, with commands you can reuse in scripts.</p>
         <div class="hero-actions">
           <a class="button primary" href="https://dedlin.readthedocs.io/en/latest/quick_start/">Start editing <span aria-hidden="true">↗</span></a>
           <a class="button secondary" href="https://dedlin.readthedocs.io/en/latest/user_manual/">Command reference <span aria-hidden="true">↗</span></a>
@@ -34,13 +35,13 @@
         <p class="requirement">Requires Python 3.14 or newer. <a href="https://pypi.org/project/dedlin/">View on PyPI ↗</a></p>
       </div>
       <div class="terminal" aria-label="Example Dedlin editing session">
-        <div class="terminal-bar"><span class="terminal-dots"><i></i><i></i><i></i></span><span>groceries.txt — dedlin</span><span class="terminal-mode">EDIT MODE</span></div>
+        <div class="terminal-bar"><span class="terminal-dots"><i></i><i></i><i></i></span><span>groceries.txt — dedlin</span><span class="terminal-mode">INTERACTIVE</span></div>
         <div class="terminal-body">
-          <p><span class="prompt">? *</span> <span class="cmd">1,6 SORT</span></p>
+          <p><span class="prompt">*</span> <span class="cmd">1,6 SORT</span></p>
           <p class="muted">Sorted</p>
-          <p><span class="prompt">? *</span> <span class="cmd">1,6 LIST</span></p>
+          <p><span class="prompt">*</span> <span class="cmd">1,6 LIST</span></p>
           <ol class="lines"><li><span>bread</span></li><li><span>cabbage</span></li><li><span>carrots</span></li><li><span>coffee</span></li><li><span>ghost peppers</span></li><li><span>tortillas</span></li></ol>
-          <p><span class="prompt">? *</span> <span class="cmd">EXIT</span><span class="blink">▌</span></p>
+          <p><span class="prompt">*</span> <span class="cmd">EXIT</span><span class="blink">▌</span></p>
         </div>
         <div class="terminal-footer"><span>6 LINES</span><span>ORDERED BY ONE COMMAND</span></div>
       </div>
@@ -52,16 +53,41 @@
         <div class="steps">
           <article><span class="step-no">01</span><h3>Open a file</h3><p>Start an interactive session with <code>dedlin groceries.txt</code>.</p></article>
           <article><span class="step-no">02</span><h3>Choose a range</h3><p>Use 1-based addresses like <code>1,6</code> to select the lines you want.</p></article>
-          <article><span class="step-no">03</span><h3>Give a command</h3><p><code>LIST</code>, <code>SORT</code>, <code>INSERT</code>, and more act on those lines.</p></article>
+          <article><span class="step-no">03</span><h3>Give a command</h3><p><code>LIST</code>, <code>SORT</code>, <code>REPLACE</code>, and more act on those lines and leave the rest alone.</p></article>
         </div>
       </div>
     </section>
 
     <section class="workflows wrap" id="workflows">
-      <div class="section-heading"><span class="section-number">02 / TWO WAYS TO WORK</span><h2>At the prompt.<br>Or in a script.</h2><p>Make a quick edit now, or put the same commands in a macro for the next file.</p></div>
+      <div class="section-heading"><span class="section-number">02 / FOUR WAYS TO WORK</span><h2>At the prompt.<br>Or in a script.</h2><p>Make a quick edit now, then use the same commands in a macro, a one-liner or a pipe.</p></div>
       <div class="workflow-grid">
-        <article class="workflow-card"><span class="card-icon">&gt;_</span><h3>Interactive editing</h3><p>Open a file and work through its lines in a terminal session. Great for focused fixes on a remote machine.</p><a href="https://dedlin.readthedocs.io/en/latest/quick_start/">Read the quick start <span aria-hidden="true">↗</span></a></article>
-        <article class="workflow-card"><span class="card-icon">{ }</span><h3>Repeatable changes</h3><p>Save commands as a macro and run them in headless mode when you need the same edit again.</p><a href="https://dedlin.readthedocs.io/en/latest/headless/">Explore headless mode <span aria-hidden="true">↗</span></a></article>
+        <article class="workflow-card"><span class="card-icon">&gt;_</span><h3>Interactive editing</h3><p>Open a file and work through its lines. <code>EDIT</code> starts from the existing text, so you fix the typo instead of retyping the line.</p><pre>dedlin notes.txt</pre><a href="https://dedlin.readthedocs.io/en/latest/quick_start/">Read the quick start <span aria-hidden="true">↗</span></a></article>
+        <article class="workflow-card"><span class="card-icon">{ }</span><h3>Repeatable changes</h3><p>Save commands as a macro and run it on the next file. Macros never stop to ask questions, and exit with an error if a command fails.</p><pre>dedlin macro cleanup.ed notes.txt</pre><a href="https://dedlin.readthedocs.io/en/latest/macros/">Explore macros <span aria-hidden="true">↗</span></a></article>
+        <article class="workflow-card"><span class="card-icon">$</span><h3>One-liners</h3><p>Change a file straight from the shell. Add <code>--dry-run</code> to see the diff first.</p><pre>dedlin exec notes.txt -c "1,6 SORT" -c SAVE</pre><a href="https://dedlin.readthedocs.io/en/latest/user_manual/">See every command <span aria-hidden="true">↗</span></a></article>
+        <article class="workflow-card"><span class="card-icon">|</span><h3>Pipes</h3><p>Read from standard input, write to standard output. Only the document goes down the pipe.</p><pre>cat names.txt | dedlin stream -c SORT</pre><a href="https://dedlin.readthedocs.io/en/latest/headless/">Explore headless mode <span aria-hidden="true">↗</span></a></article>
+      </div>
+    </section>
+
+    <section class="overview" id="safety">
+      <div class="wrap">
+        <div class="section-heading"><span class="section-number">03 / YOUR FILE</span><h2>Nothing saved<br>by surprise.</h2><p>The file on disk changes when you save, and at no other time.</p></div>
+        <div class="steps">
+          <article><h3>Change your mind</h3><p><code>UNDO</code> the last change, <code>REDO</code> it, or <code>QUIT</code> and choose whether to save, discard or stay.</p></article>
+          <article><h3>Look before you leap</h3><p><code>--dry-run</code> shows a diff and leaves the file alone. <code>--diff</code> shows it and saves.</p></article>
+          <article><h3>Hand over one file</h3><p><code>--untrusted</code> turns off the commands that reach any file but the one you named. <a href="https://dedlin.readthedocs.io/en/latest/setup/">What it covers ↗</a></p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="egg wrap">
+      <div><span class="section-number">04 / REGRETTABLY</span><h2>There is a vim mode.</h2><p><code>--vim-mode</code> removes the feedback, the help and the obvious exits. You know how to leave. <a href="https://dedlin.readthedocs.io/en/latest/easter_eggs/">Or do you? ↗</a></p></div>
+      <div class="terminal" aria-label="Example of vim mode refusing to quit">
+        <div class="terminal-body">
+          <p><span class="prompt">*</span> <span class="cmd">QUIT</span></p>
+          <p>E492: Not an editor command: QUIT</p>
+          <p><span class="prompt">*</span> <span class="cmd">HELP</span></p>
+          <p>E149: Sorry, no help for you<span class="blink">▌</span></p>
+        </div>
       </div>
     </section>
 

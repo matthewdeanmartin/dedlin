@@ -9,12 +9,10 @@ def test_line_range_validate():
     assert line_range.validate()
 
     with pytest.raises(ValidationError):
-        line_range = LineRange(-1, 2)
-        assert not line_range.validate()
+        LineRange(-1, 2)
 
     with pytest.raises(ValidationError):
-        line_range = LineRange(3, -2)
-        assert not line_range.validate()
+        LineRange(3, -2)
 
 
 def test_line_range_validate_with_repeats():
@@ -25,8 +23,7 @@ def test_line_range_validate_with_repeats():
     assert line_range.validate()
 
     with pytest.raises(ValidationError):
-        _line_range = LineRange(1, 3, -1)
-        # assert not line_range.validate()
+        LineRange(1, 3, -1)
 
 
 def test_line_range_format():
@@ -85,7 +82,7 @@ def test_phrases_parts():
 
 def test_phrases_quotes():
     phrases = Phrases(parts=("'a'", "'b'", "'c'", "'d'", "'e'", "'f'"))
-    assert phrases.format() == "'a' 'b' 'c' 'd' 'e' 'f'"
+    assert phrases.format() == "\"'a'\" \"'b'\" \"'c'\" \"'d'\" \"'e'\" \"'f'\""
 
     # does this make sense? maybe not.
     phrases = Phrases(parts=("'a a'", "'b b'", "'c c'", "'d d'", "'e e'", "'f f'"))

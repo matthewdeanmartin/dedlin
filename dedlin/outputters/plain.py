@@ -17,7 +17,6 @@ def plain_printer(text: Optional[str], end: str = "\n", start_line: int = 0) -> 
     if start_line > 0:
         text = f"   {start_line} : {text}"
     if text.endswith("\n"):
-        text = text[:-1]
         print(text, end="")
     else:
         print(text, end=end)

@@ -9,12 +9,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- New commands
+- JUMPTO goes to the first line that contains some text, and LOOKAROUND shows matches with the lines around them.
 - Python 3.15 support.
+- `--untrusted` limits a session to the file named on the command line.
+- Vim mode has a way out, and it is the one vim has.
+- Pasting several lines in INSERT inserts several lines.
 
 ### Changed
 
-- Requires Python 3.14 or newer; Python 3.13 is no longer supported.
+- **Breaking:** Requires Python 3.14 or newer; Python 3.13 is no longer supported.
+- **Breaking:** QUIT asks about unsaved changes instead of saving them. In scripts it discards them with a warning, so use EXIT or SAVE to keep changes.
+- **Breaking:** Scripts exit with code 1 if any command failed.
+- History moved from the package folder to the user's state folder, and is limited to 1 MB.
+- **Breaking:** EXPORT writes an HTML file next to the original instead of overwriting it, and respects `--dry-run`.
+- **Breaking:** Backslashes and apostrophes in arguments are ordinary characters, so `REPLACE don't do` and `MACRO C:\temp\x.ed` work.
+- All line editing uses prompt_toolkit on Windows, Mac and Linux. questionary and pywin32 are no longer needed.
+
+### Removed
+
+- **Breaking:** BROWSE, along with the html2text and requests dependencies.
+- The unused `file_converters` module and the markdown-it-py dependency.
+
+### Fixed
+
+- **Breaking:** INSERT and EDIT use the line number they are given, instead of the current line. Check macros that relied on the old behavior.
+- **Breaking:** SORT, REVERSE, SHUFFLE and the string commands respect their range, instead of changing the whole document.
+- String commands, REPLACE and inline EDIT can be undone.
+- Ctrl-C in EDIT leaves the line alone, and declining to exit no longer exits.
+- A crash or bad command no longer overwrites the file. Unsaved interactive work goes to a recovery folder.
+- Saving keeps the line breaks the file already had.
+- REDO repeats the last command.
+- `dedlin file.txt` works again, as do repeated `-c` options and global options after the subcommand.
+- Blind mode shows text when speech isn't available, instead of nothing.
+- Messages no longer run together when editing `.py` files, and long lines of code are no longer cut off.
+- PUSH and LOREM past the end of the document add to the end instead of crashing.
+- HELP topics no longer run into the status line.
 
 ## [1.20.0] - 2026-04-18
 

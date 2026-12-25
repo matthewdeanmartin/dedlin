@@ -47,9 +47,6 @@ class Commands(Enum):
     TOP = auto()
     BOTTOM = auto()
 
-    # Add text
-    BROWSE = auto()
-
     # reorder commands
     MOVE = auto()
     COPY = auto()
@@ -167,7 +164,7 @@ class LineRange:
         Returns:
             bool: True if ranges are sensible
         """
-        validate = 1 <= self.start <= self.end and self.end >= 1 and self.repeat >= 0
+        validate = 1 <= self.start <= self.end and self.repeat >= 0
         if not validate:
             logger.warning(f"Invalid line range: {self}")
         return validate
@@ -308,27 +305,24 @@ class Phrases:
         Returns:
             str: The formatted phrases
         """
-        # parts = self.as_list()
-        usable_parts = []
 
         def safe_quote(value: str) -> str:
-            """Escape spaces and double quotes
+            """Quote anything that would not be read back as the same single phrase
+
+            Args:
+                value (str): The value
 
             Returns:
                 str: The safe quoted string
             """
-            if " " in value or '"' in value:
-                value = value.replace('"', '\\"')
-                return f'"{value}"'
-            return value
+            if value and value[0] != "'" and not any(char in value for char in ' \t\r\n"'):
+                return value
+            value = value.replace("\\", "\\\\").replace('"', '\\"')
+            return f'"{value}"'
 
-        for part in self.parts:
-            if part:
-                usable_parts.append(part)
-            else:
-                break
-
-        return " ".join(safe_quote(_) for _ in self.parts if _)
+        if not any(self.parts):
+            return ""
+        return " ".join(safe_quote(part) for part in self.parts)
 
     def validate(self) -> bool:
         """Check if phrases are sensible
@@ -372,14 +366,20 @@ class Command:
             str: The formatted command
         """
         if self.command == Commands.COMMENT:
-            text = self.comment if self.comment else ""
-            return f"# {text}"
+            # Every line needs a #, or replaying the history would run the rest.
+            return "\n".join(f"# {text}" for text in (self.comment or "").split("\n"))
         if self.command == Commands.UNKNOWN:
             text = self.original_text if self.original_text else ""
             return f"# Unknown: {text}"
+        if self.command in (Commands.INSERT, Commands.EDIT) and self.line_range and self.phrases and self.phrases.parts:
+            # These take raw text, not quoted phrases, so one line of text is one command.
+            return "\n".join(
+                f"{line_number} {self.command.name} {text}"
+                for line_number, text in enumerate(self.phrases.parts, start=self.line_range.start)
+            )
         range_part = self.line_range.format() if self.line_range is not None else ""
         phrase_part = self.phrases.format() if self.phrases is not None else ""
-        return " ".join([range_part, self.command.name, phrase_part]).strip()
+        return " ".join(part for part in (range_part, self.command.name, phrase_part) if part)
 
 
 def try_parse_int(value: str, default_value: Optional[int] = None) -> Optional[int]:

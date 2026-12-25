@@ -1,4 +1,4 @@
 # search for giraffe and replace with butt
 R giraffe butt
-# quit
-Q
+# save and quit
+EXIT

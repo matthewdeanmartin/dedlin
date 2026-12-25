@@ -2,6 +2,9 @@
 ci:
   autoupdate_schedule: quarterly
 
+default_language_version:
+    python: python3.14
+
 repos:
     -   repo: https://github.com/pre-commit/pre-commit-hooks
         rev: v6.0.0
@@ -77,3 +80,5 @@ repos:
         rev: 1.0.0
         hooks:
             -   id: mdformat
+                # Hugo front matter. mdformat turns it into a heading.
+                exclude: ^landing/

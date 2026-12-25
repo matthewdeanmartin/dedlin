@@ -1,64 +1,53 @@
-"""Signal handling and exit confirmation utilities."""
+"""Questions to ask before leaving, and signal handling."""
 
-import logging
 import signal
-import sys
-from typing import Any
 
-LOGGER = logging.getLogger(__name__)
+from dedlin.line_editor import is_interactive
 
 
-def confirm_exit(signum: int, _frame: Any) -> None:
-    """Handle the Ctrl+C (SIGINT) or Ctrl+Break (SIGBREAK) signals by prompting the user for confirmation.
+def ask(question: str, choices: str, fallback: str) -> str:
+    """Ask a question until one of the choices is given.
 
     Args:
-        signum (int): The signal number.
-        frame: The current stack frame (required by the signal handler signature).
+        question (str): The question
+        choices (str): Acceptable first letters, e.g. "yn"
+        fallback (str): The answer for a blank line, Ctrl-C or Ctrl-D
+
+    Returns:
+        str: One letter from the choices
     """
-    LOGGER.info("Received signal: %d. Prompting for exit confirmation.", signum)
-    try:
-        answer = input("Do you really want to exit? (y/n): ").strip().lower()
-        if answer == "y":
-            LOGGER.info("User confirmed exit. Exiting the program.")
+    while True:
+        try:
+            answer = input(question).strip().lower()
+        except EOFError, KeyboardInterrupt:
+            return fallback
+        if not answer:
+            return fallback
+        if answer[0] in choices:
+            return answer[0]
 
-            sys.exit(0)
-        else:
-            LOGGER.info("User declined to exit. Continuing the program.")
-    except RuntimeError as re:
-        if "can't re-enter readline" in str(re):
-            return
 
-        LOGGER.error(re)
-        LOGGER.info("Can't confirm exit, exiting")
-        print("Can't confirm exit, exiting")
-        sys.exit(0)
+def confirm_exit() -> bool:
+    """Ask if the user meant to exit.
+
+    Returns:
+        bool: True if the user wants to exit
+    """
+    return ask("Do you really want to exit? (y/n): ", "yn", "n") == "y"
+
+
+def ask_about_unsaved_changes() -> str:
+    """Ask what to do with unsaved changes.
+
+    Returns:
+        str: "y" to save, "n" to discard, "c" to keep editing
+    """
+    # Nobody can answer when input is a pipe that ran dry, and asking again would never end.
+    fallback = "c" if is_interactive() else "n"
+    return ask("Save changes before quitting? [y]es, [n]o (discard), [c]ancel: ", "ync", fallback)
 
 
 def setup_signal_handlers() -> None:
-    """Set up signal handlers for SIGINT, SIGBREAK, and SIGABRT to ask for user confirmation before exiting."""
-    signal.signal(signal.SIGINT, confirm_exit)
+    """Make Ctrl-Break on Windows act like Ctrl-C, instead of killing the editor."""
     if hasattr(signal, "SIGBREAK"):
-        signal.signal(signal.SIGBREAK, confirm_exit)
-    if hasattr(signal, "SIGABRT"):
-        signal.signal(signal.SIGABRT, confirm_exit)
-    LOGGER.info("Signal handlers set up for SIGINT, SIGBREAK, and SIGABRT.")
-
-
-if __name__ == "__main__":
-
-    def run() -> None:
-        """Example."""
-        logging.basicConfig(level=logging.INFO)
-        setup_signal_handlers()
-
-        LOGGER.info("Program is running. Press Ctrl+C to test the signal handler.")
-
-        # Keep the program running indefinitely to test the signal handling.
-        try:
-            while True:
-                input("blah")
-        except KeyboardInterrupt:
-            # This block will never be reached because the signal is handled in `confirm_exit`.
-            LOGGER.info("KeyboardInterrupt caught. Exiting.")
-
-    run()
+        signal.signal(signal.SIGBREAK, signal.default_int_handler)

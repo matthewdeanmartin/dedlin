@@ -3,7 +3,6 @@ Code that turns strings to command objects
 """
 
 import logging
-import shlex
 from typing import Iterable, Optional
 
 from dedlin.basic_types import Command, Commands, LineRange, Phrases, try_parse_int
@@ -34,7 +33,9 @@ def extract_one_range(value: str, current_line: int, document_length: int) -> Op
     if "," in value:
         parts = value.split(",")
         start_string = parts[0]
-        if start_string == ".":
+        if start_string.strip() == "":
+            start = 1
+        elif start_string == ".":
             start = current_line
         elif start_string == "$":
             start = document_length
@@ -58,18 +59,15 @@ def extract_one_range(value: str, current_line: int, document_length: int) -> Op
             logger.warning(f"Range invalid:{value}. start:{start}, end:{end}, repeat:{repeat}")
             return None
 
-        candidate = LineRange(start=start, offset=end - start, repeat=repeat)
-
-        # TODO: need better parser errors
-        if not candidate.validate():
-            logger.warning(f"Candidate invalid: {candidate}")
+        if start < 1 or end < start or repeat < 0:
+            logger.warning(f"Range invalid: {value}")
             return None
 
-        return candidate
+        return LineRange(start=start, offset=end - start, repeat=repeat)
     if value == ".":
-        return LineRange(start=current_line, offset=0, repeat=1)
+        return LineRange(start=max(current_line, 1), offset=0, repeat=1)
     if value == "$":
-        return LineRange(start=document_length, offset=0, repeat=1)
+        return LineRange(start=max(document_length, 1), offset=0, repeat=1)
     if value and all(_ in "0123456789" for _ in value):
         start = int(value)
         start = max(start, 1)
@@ -84,18 +82,49 @@ def extract_one_range(value: str, current_line: int, document_length: int) -> Op
 
 
 def extract_phrases(value: str) -> Optional[Phrases]:
-    """Extract phrases from a string.
+    r"""Split the part after a command into phrases.
+
+    - Phrases are separated by spaces, or by a comma after a closing quote.
+    - Quotes group words, but only at the start of a phrase, so don't and it's are just words.
+    - Inside double quotes \" is a quote and \\ is a backslash. Any other backslash is
+      just a backslash, so Windows paths and regexes survive.
+    - Inside single quotes everything is literal.
 
     Args:
         value (str): The value
 
     Returns:
-        Optional[Phrases]: The phrases
+        Optional[Phrases]: The phrases, or None if a quote is never closed
     """
-    try:
-        parts = shlex.split(value)
-    except ValueError:
-        return None
+    whitespace = " \t\r\n"
+    parts: list[str] = []
+    position = 0
+    length = len(value)
+    while position < length:
+        if value[position] in whitespace:
+            position += 1
+            continue
+
+        part: list[str] = []
+        quote = value[position] if value[position] in "\"'" else ""
+        if quote:
+            position += 1
+            while position < length and value[position] != quote:
+                if quote == '"' and value[position] == "\\" and value[position + 1 : position + 2] in ('"', "\\"):
+                    position += 1
+                part.append(value[position])
+                position += 1
+            if position >= length:
+                logger.warning(f"Quote never closed: {value}")
+                return None
+            position += 1
+            if value[position : position + 1] == "," and value[position + 1 : position + 2] in ("", *whitespace):
+                position += 1
+
+        while position < length and value[position] not in whitespace:
+            part.append(value[position])
+            position += 1
+        parts.append("".join(part))
     return Phrases(parts=tuple(parts))
 
 
@@ -150,7 +179,6 @@ RANGE_ONLY = {
     Commands.EXIT: ("X", "EXIT"),
     Commands.TRANSFER: ("T", "TRANSFER"),
     Commands.HISTORY: ("HISTORY",),
-    Commands.BROWSE: ("BROWSE",),
     Commands.CURRENT: ("C", "CURRENT"),
     Commands.SHUFFLE: ("SHUFFLE",),
     Commands.SORT: ("SORT",),
@@ -210,6 +238,9 @@ def parse_range_only(
                 command_length = get_command_length(front_part, command_forms)
                 range_text = front_part[0 : len(front_part) - command_length]
                 line_range = extract_one_range(range_text, current_line, document_length)
+                if line_range is None and range_text.strip():
+                    # Never guess at a range that was given but makes no sense.
+                    return Command(Commands.UNKNOWN, original_text=original_text)
 
             # These are not long "range only"!
             if command_code in (Commands.INSERT, Commands.EDIT):
@@ -220,12 +251,12 @@ def parse_range_only(
                     # In interactive mode in means, start accepting input for line 2.
                     # `2 INSERT`
                     phrases = Phrases(("",))
-                # override range, because if they specify it, it is meaningless
-                # if they don't specify, we insert/edit current line
-                if command_code == Commands.INSERT:
-                    line_range = LineRange(start=current_line + 1 if current_line > 0 else 1, offset=0)
-                else:
-                    line_range = LineRange(start=current_line if current_line > 0 else 1, offset=0)
+                # If they don't specify a line, insert after or edit the current line
+                if line_range is None or front_part in command_forms:
+                    if command_code == Commands.INSERT:
+                        line_range = LineRange(start=current_line + 1 if current_line > 0 else 1, offset=0)
+                    else:
+                        line_range = LineRange(start=current_line if current_line > 0 else 1, offset=0)
 
             return Command(
                 command_code,
@@ -267,7 +298,7 @@ def parse_search_replace(
         if ends_with_any(front_part, command_forms) or front_part in command_forms:
             if len(command_forms) == 2:
                 # pylint: disable=unbalanced-tuple-unpacking
-                abbreviation, long_command = command_forms  # ty: ignore
+                abbreviation, long_command = command_forms
             else:
                 abbreviation, long_command = None, command_forms[0]
 
@@ -383,13 +414,13 @@ def parse_command(command: str, current_line: int, document_length: int, headles
         # edit end if target is greater than document length.
         target = target if target <= document_length else document_length
         if headless:
-            print("Bare line number for interactive mode, not headless mode. Use `{candidate_int} EDIT your text`")
+            logger.warning(f"Bare line number only works interactively. Use `{candidate_int} EDIT your text`")
             return Command(Commands.UNKNOWN, original_text=original_text)
         if document_length == 0:
             print("Can't edit empty document. Use INSERT")
             return Command(Commands.UNKNOWN, original_text=original_text)
-        if document_length < target:
-            print("Can't edit beyond end of document.")
+        if target < 1:
+            print("Line numbers start at 1.")
             return Command(Commands.UNKNOWN, original_text=original_text)
         return Command(
             command=Commands.EDIT,

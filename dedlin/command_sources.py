@@ -5,10 +5,8 @@ These handle history, syntax highlighting, and auto-suggestion.
 """
 
 from pathlib import Path
-from typing import Any, Generator, Iterable, Optional
+from typing import Generator, Iterable
 
-import questionary
-from prompt_toolkit import PromptSession
 from prompt_toolkit.auto_suggest import AutoSuggestFromHistory
 from prompt_toolkit.history import InMemoryHistory
 from prompt_toolkit.lexers import PygmentsLexer
@@ -17,13 +15,18 @@ from pydantic import ValidationError
 from pygments.styles import get_style_by_name
 
 from dedlin.basic_types import Command
+from dedlin.line_editor import LineEditor, split_pasted
 from dedlin.parsers import parse_command
 from dedlin.pygments_code import EdLexer
 
-style = style_from_pygments_cls(get_style_by_name("borland"))
-
-
-SESSION: Optional[PromptSession[Any]] = None
+COMMAND_EDITOR = LineEditor(
+    history=InMemoryHistory(),
+    lexer=PygmentsLexer(EdLexer),
+    style=style_from_pygments_cls(get_style_by_name("borland")),
+    include_default_pygments_style=False,
+    enable_history_search=True,
+    auto_suggest=AutoSuggestFromHistory(),
+)
 
 
 class InteractiveGenerator:
@@ -43,63 +46,19 @@ class InteractiveGenerator:
         Returns:
             Generator[Command, None, None]: The commands
         """
-        user_command_text = ""
-        while user_command_text is not None:
-            # pylint: disable=stop-iteration-return
-            user_command_text = next(_interactive_command_handler(self.prompt))
-            try:
-                command = parse_command(
-                    user_command_text,
-                    current_line=self.current_line,
-                    document_length=self.document_length,
-                    headless=False,
-                )
-            except ValidationError as error:
-                print(error)
-                continue
-            yield command
-
-
-def _interactive_command_handler(prompt: str = "*") -> Generator[str, None, None]:
-    """Wrapper around prompt_toolkit for command input.
-
-    Args:
-        prompt (str): The prompt. Defaults to "*".
-    Returns:
-        Generator[str, None, None]: The commands
-    """
-    # pylint: disable=global-statement
-    global SESSION
-    if SESSION is None:
-        SESSION = PromptSession(
-            history=InMemoryHistory(),
-        )
-    while True:
-        text = SESSION.prompt(
-            prompt,
-            lexer=PygmentsLexer(EdLexer),
-            style=style,
-            default="",
-            include_default_pygments_style=False,
-            enable_history_search=True,
-            auto_suggest=AutoSuggestFromHistory(),
-        )
-        yield text
-
-
-def questionary_command_handler(prompt: str = "*") -> Generator[str, None, None]:
-    """Wrapper around questionary for command input.
-
-    Args:
-        prompt (str): The prompt. Defaults to "*".
-
-    Returns:
-        Generator[str, None, None]: The commands
-    """
-    # possibly should merge with simple_input?
-    while True:
-        answer = questionary.text(prompt).ask()
-        yield answer
+        while True:
+            for user_command_text in split_pasted(COMMAND_EDITOR.read(self.prompt)):
+                try:
+                    command = parse_command(
+                        user_command_text,
+                        current_line=self.current_line,
+                        document_length=self.document_length,
+                        headless=False,
+                    )
+                except ValidationError as error:
+                    print(error)
+                    continue
+                yield command
 
 
 class CommandGeneratorProtocol:
@@ -173,6 +132,7 @@ class InMemoryCommandGenerator:
         """
         self.current_line: int = 0
         self.document_length: int = 0
+        self.prompt: str = "> "
         self.commands: Iterable[Command] = commands
 
     def generate(

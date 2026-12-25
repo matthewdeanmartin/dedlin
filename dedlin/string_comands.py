@@ -37,7 +37,7 @@ def process_strings(lines: list[str], command: Command) -> None:
         command (Command): The command
 
     Raises:
-        NotImplementedError: If the command is not implemented
+        ValueError: If the command needs a width and doesn't have one
     """
     for index, line in enumerate(lines):
         # leading and trailing space
@@ -70,4 +70,4 @@ def process_strings(lines: list[str], command: Command) -> None:
         elif command.command == Commands.TITLE:
             lines[index] = line.title()
         else:
-            raise NotImplementedError()
+            raise ValueError(f"{command.command.name} needs a width, e.g. {command.command.name} 80")

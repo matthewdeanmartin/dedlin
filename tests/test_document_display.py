@@ -1,11 +1,11 @@
 from dedlin.basic_types import LineRange
 from dedlin.document import Document
-from tests.fakes import fake_edit, fake_input
+from dedlin.document_sources import InMemoryInputter
 
 
 def test_list():
     lines = ["1", "2", "3", "4"]
-    doc = Document(fake_input, fake_edit, lines)
+    doc = Document(InMemoryInputter([]), InMemoryInputter([]), lines)
     current = doc.current_line
     assert current == 1
 
@@ -29,7 +29,7 @@ def test_list():
 
 def test_page():
     lines = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12"]
-    doc = Document(fake_input, fake_edit, lines)
+    doc = Document(InMemoryInputter([]), InMemoryInputter([]), lines)
     assert doc.current_line == 1
     current = doc.current_line
 
@@ -55,7 +55,7 @@ def test_page():
 def test_spell():
     # no obvious errors
     lines = ["I can't spell", "But I can write", "Line by line, I will keep on writing"]
-    doc = Document(fake_input, fake_edit, lines)
+    doc = Document(InMemoryInputter([]), InMemoryInputter([]), lines)
     results = list(doc.spell(LineRange(1, 1000)))
     for result in results:
         assert "did you mean" not in result[1]
@@ -63,7 +63,7 @@ def test_spell():
 
     # with errors
     lines = ["I can't spoll", "But I can wraete", "Line by line, I vaill keep on writing"]
-    doc = Document(fake_input, fake_edit, lines)
+    doc = Document(InMemoryInputter([]), InMemoryInputter([]), lines)
     results = list(doc.spell(LineRange(1, 1000)))
     for result in results:
         assert "did you mean" in result[1]
@@ -73,7 +73,7 @@ def test_spell():
 def test_search():
     # no obvious errors
     lines = ["cat dog rabbit rot", "bird dinosaur raptor rot", "cabbage carrot celery"]
-    doc = Document(fake_input, fake_edit, lines)
+    doc = Document(InMemoryInputter([]), InMemoryInputter([]), lines)
     results = list(doc.search(LineRange(1, 1000), "cat", case_sensitive=False))
     for result in results:
         assert "cat" in result[1]

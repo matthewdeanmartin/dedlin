@@ -1,65 +1,54 @@
 """
-Headless scripts do not need a companion file.
+Run macros against files, and against a document that is already open.
 """
 
 from pathlib import Path
 
 import pytest
 
-from dedlin import CommandGenerator, Dedlin, StringCommandGenerator
+from dedlin import Dedlin, StringCommandGenerator
+from dedlin.__main__ import parse_arguments, run
+from dedlin.document_sources import InMemoryInputter
 from dedlin.utils.exceptions import DedlinException
-from dedlin.utils.file_utils import locate_file
+
+SAMPLES = Path(__file__).parent / "sample_macros"
 
 
-def test_macros(tmp_path: Path):
-    for file in [
-        "grep.ed",
-        "sed.ed",
-        "walrus_facts1.ed",
-        "walrus_facts2.ed",
-        "walrus_facts3.ed",
-    ]:
-        degenerate = Path(locate_file(f"sample_macros/{file}", __file__))
-        commandGenerator = CommandGenerator(degenerate)
-        results = []
-        # pylint: disable=cell-var-from-loop
-        app = Dedlin(
-            inputter=commandGenerator,
-            insert_document_inputter=None,
-            edit_document_inputter=None,
-            outputter=lambda text, end="", start_line=0: results.append(text),
-            headless=True,
-        )
+def _run_sample(name: str, tmp_path: Path) -> tuple[list[str], list[str]]:
+    """Run a sample macro on a copy of its input. Returns the lines before and after."""
+    before = (SAMPLES / f"{name}_in.txt").read_text(encoding="utf-8")
+    document = tmp_path / "document.txt"
+    document.write_text(before, encoding="utf-8")
+    app = run(parse_arguments(["macro", str(SAMPLES / f"{name}.ed"), str(document)]))
+    assert app.exit_code == 0
+    return before.splitlines(), document.read_text(encoding="utf-8").splitlines()
 
-        # Read in the input file so we can copy it.
-        with open(
-            locate_file(f"sample_macros/{file.replace('.ed', '_in.txt')}", __file__), encoding="utf-8"
-        ) as input_file:
-            pristine_input = input_file.read()
-        output_file = tmp_path / file.replace(".ed", "_out.txt")
 
-        # Write to a file that can be mutated
-        with open(output_file, "w", encoding="utf-8") as pristine_file:
-            pristine_file.write(pristine_input)
+@pytest.mark.parametrize("name", ["grep", "sed", "walrus_facts1", "walrus_facts2"])
+def test_sample_macro_writes_the_expected_file(name: str, tmp_path: Path):
+    _, after = _run_sample(name, tmp_path)
+    assert after == (SAMPLES / f"{name}_out.txt").read_text(encoding="utf-8").splitlines()
 
-        app.entry_point(file_name=str(output_file))
 
-        # Log results
-        log_file_path = tmp_path / file.replace(".ed", "_log.txt")
-        with open(log_file_path, "w", encoding="utf-8") as log_file:
-            for line in results:
-                log_file.write(line)
-                log_file.write("\n")
+def test_grep_shows_only_matching_lines(tmp_path: Path, capsys):
+    _run_sample("grep", tmp_path)
+    shown = [line for line in capsys.readouterr().out.splitlines() if line.startswith("   ")]
+    assert shown == ["   1 : This is a cat."]
 
-        # TODO: add snapshot testing logic.
+
+def test_sample_macro_that_shuffles(tmp_path: Path):
+    before, after = _run_sample("walrus_facts3", tmp_path)
+    moved = before[19:22] + before[:19] + before[22:]
+    assert sorted(after[:5]) == sorted(moved[:5])
+    assert after[5:] == moved[5:]
 
 
 def _run_headless_session(file_path: Path, command_source: str) -> Dedlin:
     results = []
     app = Dedlin(
         inputter=StringCommandGenerator(command_source),
-        insert_document_inputter=None,
-        edit_document_inputter=None,
+        insert_document_inputter=InMemoryInputter([]),
+        edit_document_inputter=InMemoryInputter([]),
         outputter=lambda text, end="", start_line=0: results.append(text),
         headless=True,
     )

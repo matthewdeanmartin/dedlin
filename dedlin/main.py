@@ -6,14 +6,17 @@ Handles UI and links command parser to the document object
 
 """
 
+import difflib
 import logging
-import signal
+import shutil
+import sys
+from datetime import datetime
 from pathlib import Path
-from types import TracebackType
 from typing import Optional
 
 import dedlin.file_system as file_system
 import dedlin.text.help_text as help_text
+from dedlin import vim_mode
 from dedlin.basic_types import (
     Command,
     CommandGeneratorProtocol,
@@ -26,19 +29,26 @@ from dedlin.basic_types import (
 )
 from dedlin.command_sources import CommandGenerator
 from dedlin.document import Document
-from dedlin.history_feature import HistoryLog
+from dedlin.history_feature import HistoryLog, user_state_dir
+from dedlin.line_editor import is_interactive
 from dedlin.string_comands import process_strings
 from dedlin.tools.info_bar import display_info
-from dedlin.tools.web import fetch_page_as_rows
-from dedlin.ui_exit import confirm_exit, setup_signal_handlers
+from dedlin.ui_exit import (
+    ask,
+    ask_about_unsaved_changes,
+    confirm_exit,
+    setup_signal_handlers,
+)
 from dedlin.utils.exceptions import DedlinException
 
 logger = logging.getLogger(__name__)
 MAX_MACRO_DEPTH = 3
 
+NOT_REPEATABLE = (Commands.COMMENT, Commands.EMPTY, Commands.NOOP, Commands.UNKNOWN, Commands.HISTORY)
+"""REDO skips these to find the last command that did something"""
+
 HIGH_TRUST_TOOLS = [
-    Commands.BROWSE,  # Web browsing
-    Commands.EXPORT,  # Export to html/write file not specified in startup
+    Commands.EXPORT,  # Writes a file not specified in startup
     Commands.TRANSFER,  # Read arbitrary files
     Commands.MACRO,  # Read/Write arbitrary files
     Commands.CRASH,  # Halts application
@@ -85,7 +95,7 @@ class Dedlin:
             stream_output (bool): Whether to print the final document to stdout. Defaults to False.
         """
 
-        self.disabled_commands = disabled_commands if disabled_commands else []
+        self.disabled_commands = list(disabled_commands or [])
         """Disable list of commands for any reason"""
 
         self.untrusted_user = untrusted_user
@@ -101,8 +111,8 @@ class Dedlin:
         """Print the final document to stdout"""
 
         # Autoconfigure untrusted_user mode
-        if self.untrusted_user and not self.disabled_commands:
-            self.disabled_commands = HIGH_TRUST_TOOLS
+        if self.untrusted_user:
+            self.disabled_commands += HIGH_TRUST_TOOLS
 
         self.command_inputter = inputter
         self.insert_document_inputter = insert_document_inputter
@@ -111,9 +121,16 @@ class Dedlin:
         self.document_outputter: Printable = outputter
 
         self.doc: Optional[Document] = None
+        self.original_lines: list[str] = []
 
         self.halt_on_error = headless  # Halt if headless.
         """Stop on errors, useful for macros."""
+
+        self.failures = 0
+        """How many commands could not be done. Headless runs turn this into an exit code."""
+
+        self.exit_code = 0
+        """Set by the command line entry point once the session is over"""
 
         self.quit_safety = True
         """Disable checking document.dirty on quit. Useful for unit tests."""
@@ -164,20 +181,17 @@ class Dedlin:
         """
         if self.headless and not file_name and initial_lines is None:
             raise TypeError("Headless mode requires a file name or initial lines")
-        if self.untrusted_user and not file_name:
+        if self.untrusted_user and not file_name and initial_lines is None:
             raise TypeError("Untrusted user mode requires a file name")
 
-        if self.vim_mode and not self.headless:
-            self.quit_safety = False
-            self.halt_on_error = False
-            # these do nothing on Windows?
-            signal.signal(signal.SIGINT, lambda signum, frame: None)
-            if hasattr(signal, "SIGBREAK"):
-                signal.signal(signal.SIGBREAK, lambda signum, frame: None)  # type: ignore[attr-defined]
-            signal.signal(signal.SIGABRT, lambda signum, frame: None)
-            print("Vim mode enabled, feedback, help and quitting disabled.")
-        elif not self.headless:
+        if self.headless:
+            # The joke needs a person to suffer it. A script would just get stuck.
+            self.vim_mode = False
+        else:
             setup_signal_handlers()
+        if self.vim_mode:
+            self.halt_on_error = False
+            print("Vim mode enabled, feedback, help and quitting disabled.")
 
         if self.vim_mode or self.quiet:
             self.echo = False
@@ -188,6 +202,8 @@ class Dedlin:
         if self.file_path:
             self.feedback(f"Editing {self.file_path.absolute()}")
 
+        if self.file_path:
+            self.preferred_line_break = file_system.detect_line_break(self.file_path)
         lines = file_system.read_or_create_file(self.file_path) if initial_lines is None else initial_lines.copy()
         self.original_lines = lines.copy()
 
@@ -202,7 +218,11 @@ class Dedlin:
         if self.diff or self.dry_run:
             self.print_diff()
 
-        return exit_code if exit_code is not None else 0
+        if self.headless and self.doc.dirty and not (self.stream_output or self.dry_run):
+            self.feedback("Warning: unsaved changes were discarded, use SAVE or EXIT to keep them")
+        if exit_code:
+            return exit_code
+        return 1 if self.headless and self.failures else 0
 
     def run_command_source(
         self, command_inputter: CommandGeneratorProtocol, active_macro: Optional[Path] = None
@@ -222,20 +242,94 @@ class Dedlin:
                 command_inputter.current_line = self.doc.current_line
                 try:
                     command = next(command_generator)
-                except KeyboardInterrupt:
-                    confirm_exit(-1, None)
-                    return 0
                 except StopIteration:
                     return None
+                except (KeyboardInterrupt, EOFError) as interruption:
+                    if self.headless or self.macro_stack:
+                        raise
+                    if self.leave_on_interruption(isinstance(interruption, EOFError)):
+                        return 0
+                    # An exception ends a generator, so carry on with a new one.
+                    command_generator = command_inputter.generate()
+                    continue
 
-                exit_code = self.execute_command(command)
+                try:
+                    exit_code = self.execute_command(command)
+                except KeyboardInterrupt:
+                    if self.headless or self.macro_stack:
+                        raise
+                    self.feedback("Interrupted")
+                    exit_code = None
+                except ValueError as error:
+                    # The command made no sense, e.g. `1 COPY banana`. That's not a crash.
+                    self.fail_command(str(error))
+                    exit_code = None
                 if exit_code is not None:
                     return exit_code
+
+                # Not every command leaves this in range, e.g. `99 SPELL`
+                self.doc.current_line = max(0, min(self.doc.current_line, len(self.doc.lines)))
 
                 self.feedback(self.status_message())
         finally:
             if active_macro_path is not None:
                 self.macro_stack.pop()
+
+    def leave_on_interruption(self, end_of_input: bool) -> bool:
+        """Decide if Ctrl-C or Ctrl-D at the command prompt ends the session.
+
+        Args:
+            end_of_input (bool): True for Ctrl-D or a pipe that ran dry, False for Ctrl-C
+
+        Returns:
+            bool: True to end the session
+        """
+        if self.doc is None:
+            raise TypeError("Document not initialized")
+        if self.vim_mode and is_interactive():
+            self.document_outputter(vim_mode.INTERRUPTED)
+            return False
+        if self.doc.dirty or end_of_input:
+            return self.can_quit()
+        return confirm_exit()
+
+    def can_quit(self) -> bool:
+        """Make sure that unsaved changes are saved, or that nobody wants them.
+
+        Returns:
+            bool: True if it is fine to quit
+        """
+        if self.doc is None:
+            raise TypeError("Document not initialized")
+        if self.headless or self.dry_run or not self.quit_safety or not self.doc.dirty:
+            return True
+        answer = ask_about_unsaved_changes()
+        if answer == "y":
+            return self.save_document()
+        if answer == "n":
+            self.feedback("Changes discarded")
+        return answer == "n"
+
+    def execute_vim_command(self, text: str) -> Optional[int]:
+        """Respond the way vim would. This is the only way out of vim mode.
+
+        Args:
+            text (str): What the user typed
+
+        Returns:
+            Optional[int]: The exit code if the app should stop
+        """
+        if self.doc is None:
+            raise TypeError("Document not initialized")
+        action = vim_mode.interpret(text, dirty=self.doc.dirty, has_file=self.file_path is not None)
+        if action.save:
+            if not self.save_document():
+                return None
+            size = sum(len((line + self.preferred_line_break).encode("utf-8")) for line in self.doc.lines)
+            self.document_outputter(f'"{self.file_path}" {len(self.doc.lines)}L, {size}B written')
+        if action.message:
+            self.document_outputter(action.message)
+        return 0 if action.leave else None
 
     def execute_command(self, command: Optional[Command]) -> Optional[int]:
         """Execute one parsed command. Returns an exit code when the app should stop."""
@@ -248,40 +342,37 @@ class Dedlin:
             return None
 
         if command.command in self.disabled_commands:
-            self.feedback(f"Command {command.command} is disabled")
+            self.failures += 1
+            self.feedback(f"{command.command.name} is disabled")
             if self.headless:
-                raise DedlinException(f"Command {command.command} is disabled")
+                raise DedlinException(f"{command.command.name} is disabled")
             return None
 
         if not command.validate():
             self.feedback(f"Invalid command {command}")
 
-        self.log_history(command)
-        self.echo_if_needed(command.format())
+        if self.vim_mode and command.command in (Commands.UNKNOWN, Commands.QUIT, Commands.EXIT, Commands.HELP):
+            return self.execute_vim_command(command.original_text or command.command.name)
 
         if command.command == Commands.REDO:
-            try:
-                command = self.history[-2]
-            except IndexError:
+            previous = next((old for old in reversed(self.history) if old.command not in NOT_REPEATABLE), None)
+            if previous is None:
                 self.feedback("Nothing to redo, not enough history")
                 return None
+            command = previous
+
+        # What the user is about to type isn't known yet, so that is logged afterwards
+        asks_for_text = command.command in (Commands.INSERT, Commands.EDIT) and not (
+            command.phrases and command.phrases.parts
+        )
+        if not asks_for_text:
             self.log_history(command)
-            self.echo_if_needed(command.original_text or "")
+        self.echo_if_needed(command.format())
 
-        if command.command == Commands.BROWSE:
-            if self.doc.dirty:
-                self.feedback("Discarding current document")
-            if command.phrases and command.phrases.first is None:
-                self.feedback("No URL, can't browse")
-            elif command.phrases and command.phrases.first:
-                page_as_rows = fetch_page_as_rows(command.phrases.first)
-                phrases = Phrases(parts=tuple(page_as_rows))
-                self.doc.insert(self.doc.current_line, phrases)
-
-        elif command.command == Commands.HISTORY:
+        if command.command == Commands.HISTORY:
             for history_command in self.history:
                 self.feedback(history_command.format(), no_comment=True)
-        elif command.command == Commands.EMPTY:
+        elif command.command in (Commands.EMPTY, Commands.NOOP, Commands.COMMENT):
             pass
         elif command.command == Commands.LIST and command.line_range:
             for line_number, line, end in self.doc.list_doc(command.line_range):
@@ -289,8 +380,6 @@ class Dedlin:
         elif command.command == Commands.PAGE:
             page_size = 5
             if not self.headless and not self.macro_stack:
-                import shutil
-
                 term_size = shutil.get_terminal_size((80, 24))
                 page_size = max(5, term_size.lines - 3)
             for line_number, line, end in self.doc.page(page_size):
@@ -309,20 +398,18 @@ class Dedlin:
         elif command.command in (Commands.WRITE, Commands.SAVE):
             self.save_document(command.phrases)
         elif command.command in (Commands.EXIT, Commands.QUIT):
-            if self.vim_mode:
-                return None
-            if command.command == Commands.QUIT and self.doc.dirty and self.quit_safety:
-                self.save_document()
-                return 0
-            if command.command == Commands.EXIT:
-                self.save_document(command.phrases)
+            if command.command == Commands.QUIT:
+                return 0 if self.can_quit() else None
+            if not self.stream_output and not self.save_document(command.phrases):
+                # Leaving now would lose the changes. A script can't stay, so it fails instead.
+                return 1 if self.headless else None
             return 0
         elif command.command == Commands.INSERT:
             line_number = command.line_range.start if command.line_range else 1
-            self.feedback("Control C to exit insert mode")
+            if asks_for_text:
+                self.feedback("Control C to exit insert mode")
             inserted = self.doc.insert(line_number, command.phrases)
-            if command.phrases is None or not command.phrases.parts:
-                _ = self.history.pop()
+            if asks_for_text and inserted.parts:
                 rewritten_history = Command(
                     command=Commands.INSERT,
                     phrases=inserted,
@@ -330,8 +417,6 @@ class Dedlin:
                     original_text=command.original_text,
                 )
                 self.log_history(rewritten_history)
-            else:
-                self.log_history(command)
         elif command.command == Commands.PUSH and command.phrases and command.line_range:
             line_number = command.line_range.start if command.line_range else 1
             self.doc.push(line_number, command.phrases.as_list())
@@ -345,7 +430,7 @@ class Dedlin:
             if command.phrases and command.phrases.parts:
                 self.doc.spread(command.line_range, command.phrases.parts)
             else:
-                self.feedback("[Control C]-[Enter] to exit edit mode")
+                self.feedback("Control C to exit edit mode")
                 edit_line_number: int = command.line_range.start if command.line_range else 1
                 can_continue = True
                 while can_continue:
@@ -359,7 +444,7 @@ class Dedlin:
                             Command(
                                 command=Commands.EDIT,
                                 line_range=LineRange(start=edit_status.line_edited, offset=0),
-                                phrases=Phrases(parts=tuple([edit_status.text])),
+                                phrases=Phrases(parts=(edit_status.text,)),
                             )
                         )
 
@@ -398,13 +483,13 @@ class Dedlin:
             self.doc.undo()
             self.feedback("Undone")
         elif command.command == Commands.SORT:
-            self.doc.sort()
+            self.doc.sort(command.line_range)
             self.feedback("Sorted")
         elif command.command == Commands.REVERSE:
-            self.doc.reverse()
+            self.doc.reverse(command.line_range)
             self.feedback("Reversed")
         elif command.command == Commands.SHUFFLE:
-            self.doc.shuffle()
+            self.doc.shuffle(command.line_range)
             self.feedback("Shuffled")
         elif command.command == Commands.CURRENT and command.line_range:
             self.doc.current_line = command.line_range.start
@@ -424,8 +509,7 @@ class Dedlin:
             else:
                 self.feedback("Don't have help for that category")
         elif command.command == Commands.EXPORT:
-            file_system.export(self.file_path, self.doc.lines, self.preferred_line_break)
-            self.feedback("Exported to")
+            self.export_document()
         elif command.command in (
             Commands.TITLE,
             Commands.SWAPCASE,
@@ -441,13 +525,13 @@ class Dedlin:
             Commands.LSTRIP,
             Commands.STRIP,
         ):
-            process_strings(self.doc.lines, command)
+            changed_lines = self.doc.get_range(command.line_range)
+            process_strings(changed_lines, command)
+            self.doc.replace_range(command.line_range, changed_lines)
         elif command.command == Commands.UNKNOWN:
-            self.feedback("Unknown command, type HELP for help")
-            if self.halt_on_error:
-                raise DedlinException(f"Unknown command {command.original_text}")
+            self.fail_command(f"Unknown command {command.original_text}, type HELP for help")
         else:
-            self.feedback(f"Command {command.command} not implemented")
+            self.fail_command(f"Can't do {command.command.name}, something is missing or it isn't supported")
 
         return None
 
@@ -484,9 +568,29 @@ class Dedlin:
 
     def fail_command(self, message: str) -> None:
         """Report a command failure and halt in headless flows."""
+        self.failures += 1
         self.feedback(message)
         if self.halt_on_error:
             raise DedlinException(message)
+        if self.quiet:
+            print(f"dedlin: {message}", file=sys.stderr)
+
+    def export_document(self) -> None:
+        """Write the document as HTML, next to the original."""
+        if self.doc is None:
+            raise TypeError("Document not initialized")
+        if not self.file_path:
+            self.fail_command("EXPORT needs a file name, use SAVE first")
+            return
+        target = file_system.export_path(self.file_path)
+        if self.dry_run:
+            self.feedback(f"Dry run: skipping export to {target}")
+            return
+        if target.exists() and not self.headless and ask(f"Overwrite {target}? (y/n): ", "yn", "n") == "n":
+            self.feedback("Not exported")
+            return
+        file_system.export(self.file_path, self.doc.lines, self.preferred_line_break)
+        self.feedback(f"Exported to {target}")
 
     def status_message(self) -> str:
         """Build the status line shown after each command."""
@@ -544,8 +648,6 @@ class Dedlin:
         """Print a unified diff of the original vs current document lines."""
         if not self.doc:
             return
-        import difflib
-        import sys
 
         diff = difflib.unified_diff(
             [line + "\n" for line in self.original_lines],
@@ -555,59 +657,50 @@ class Dedlin:
         )
         sys.stdout.writelines(diff)
 
-    def save_document_safe(self) -> None:
-        """Save the document to the file"""
-        if not self.doc:
-            self.feedback("Document not initialized, can't save")
-            return
-        # For untrusted editors, can't save to arbitrary location
-        if self.file_path is None:
-            self.feedback("Can't save, no initial file name specified")
-            return
-
-        if self.dry_run:
-            self.feedback("Dry run: skipping save_document_safe")
-            return
-
-        file_system.save_and_overwrite(self.file_path, self.doc.lines, self.preferred_line_break)
-        self.doc.dirty = False
-
-    def save_document(self, phrases: Optional[Phrases] = None) -> None:
+    def save_document(self, phrases: Optional[Phrases] = None) -> bool:
         """Save the document to the file.
 
         Args:
             phrases (Optional[Phrases]): The phrases. Defaults to None.
+
+        Returns:
+            bool: False if the document could not be saved
         """
         if not self.doc:
-            self.feedback("Document not initialized, can't save")
-            return
-        # TODO: Refactor and guarantee that the file exists when saved
+            self.fail_command("Document not initialized, can't save")
+            return False
 
-        if self.file_path is None and phrases is not None and phrases.first and not self.untrusted_user:
-            self.file_path = Path(phrases.first)
-        if self.file_path is None and not self.headless and not self.untrusted_user:
-            # TODO: doesn't fit with the other input/output patterns
-            try:
-                self.file_path = Path(input("Please specify file name: "))
-            except (EOFError, KeyboardInterrupt):
-                self.feedback("No file name specified, can't save.")
-                return
-        if not self.file_path and self.untrusted_user:
-            self.feedback("Can't save, no initial file name specified and user is untrusted")
-            return
-        if not self.file_path and self.headless:
-            self.feedback("Can't save in headless mode w/o initial file name.")
-            return
-        if not self.file_path or self.file_path.is_dir():
-            self.feedback("Need file path before saving, can't save.")
-            return
+        file_path = self.file_path
+        # Untrusted users can't pick where to save
+        if file_path is None and not self.untrusted_user:
+            if phrases is not None and phrases.first:
+                file_path = Path(phrases.first)
+            elif not self.headless:
+                try:
+                    name = input("Please specify file name (blank to cancel): ").strip()
+                except EOFError, KeyboardInterrupt:
+                    name = ""
+                file_path = Path(name) if name else None
+
+        if file_path is None:
+            self.fail_command("No file name specified, can't save")
+            return False
+        if file_path.is_dir():
+            self.fail_command(f"{file_path} is a folder, can't save")
+            return False
 
         if self.dry_run:
             self.feedback("Dry run: skipping save_document")
-            return
+            return True
 
-        file_system.save_and_overwrite(self.file_path, self.doc.lines, self.preferred_line_break)
+        try:
+            file_system.save_and_overwrite(file_path, self.doc.lines, self.preferred_line_break)
+        except OSError as error:
+            self.fail_command(f"Can't save: {error}")
+            return False
+        self.file_path = file_path
         self.doc.dirty = False
+        return True
 
     def save_macro(self) -> None:
         """Save the document to the file"""
@@ -621,23 +714,22 @@ class Dedlin:
     def final_report(self) -> None:
         """Print out the final report"""
         if self.stream_output and self.doc is not None:
-            import sys
-
             sys.stdout.writelines(line + "\n" for line in self.doc.lines)
             return
 
-        if self.history:
+        if self.history and self.history_log.persist:
             self.feedback(f"History saved to {self.history_log.history_file_string}")
 
-    def save_on_crash(
-        self, _exception_type: type[BaseException], _value: BaseException, _tb: Optional[TracebackType]
-    ) -> None:
-        """Save the document to the file.
+    def save_recovery_copy(self) -> Optional[Path]:
+        """After a crash, keep unsaved work without touching the original file.
 
-        Args:
-            _exception_type (type[BaseException]): The exception type
-            _value (BaseException): The exception value
-            _tb (Optional[TracebackType]): The traceback
+        Returns:
+            Optional[Path]: Where the copy is, or None if there was nothing to keep
         """
-        self.save_document()
-        # raise exception_type
+        if self.headless or self.dry_run or self.doc is None or not self.doc.dirty:
+            return None
+        name = self.file_path.name if self.file_path else "untitled.txt"
+        recovery_file = user_state_dir() / "recovery" / f"{datetime.now():%Y%m%d-%H%M%S}-{name}"
+        recovery_file.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        file_system.save_and_overwrite(recovery_file, self.doc.lines, self.preferred_line_break)
+        return recovery_file

@@ -70,35 +70,55 @@ def test_parse_command_delete():
 
 
 def test_parse_phrases_space_delimited():
-    assert extract_phrases("cat dog") == Phrases(["cat", "dog"])
+    assert extract_phrases("cat dog") == Phrases(
+        (
+            "cat",
+            "dog",
+        )
+    )
 
 
 def test_parse_phrases_quoted():
-    assert extract_phrases('"cat frog" "log dog"') == Phrases(["cat frog", "log dog"])
+    assert extract_phrases('"cat frog" "log dog"') == Phrases(
+        (
+            "cat frog",
+            "log dog",
+        )
+    )
 
 
 def test_phrases_format():
-    thing = Phrases(["cat frog", "log dog"])
+    thing = Phrases(
+        (
+            "cat frog",
+            "log dog",
+        )
+    )
     result = thing.format()
     assert result == '"cat frog" "log dog"'
 
-    thing = Phrases(["cat", "log"])
+    thing = Phrases(
+        (
+            "cat",
+            "log",
+        )
+    )
     result = thing.format()
     assert result == "cat log"
 
 
 def test_phrases_format_escapes_embedded_quotes():
-    thing = Phrases(['say "hello" now'])
+    thing = Phrases(('say "hello" now',))
     result = thing.format()
     assert result == '"say \\"hello\\" now"'
 
 
 def test_parse_extract_phrases():
-    assert extract_phrases("cat") == Phrases(["cat"])
+    assert extract_phrases("cat") == Phrases(("cat",))
 
 
 def test_parse_extract_phrases_with_escaped_quotes():
-    assert extract_phrases('"say \\"hello\\" now"') == Phrases(['say "hello" now'])
+    assert extract_phrases('"say \\"hello\\" now"') == Phrases(('say "hello" now',))
 
 
 def test_parse_upper():

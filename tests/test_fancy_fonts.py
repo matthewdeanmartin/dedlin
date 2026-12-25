@@ -4,7 +4,8 @@ from dedlin.flash import title_screen
 def test_title_screen(capsys) -> None:
     title_screen(user_is_blind=False)
     captured = capsys.readouterr()
-    assert "\n" in captured.out
+    art = captured.out.removeprefix("\033[H\033[J").strip("\n").splitlines()
+    assert len(art) >= 4
 
 
 def test_title_screen_blind(capsys) -> None:

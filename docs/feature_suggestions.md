@@ -84,7 +84,7 @@ These switches can improve the functionality and usability of your text editor. 
 
 # More ChatGPT Ideas
 
-ure, here are some examples of how the commands could be implemented:
+Sure, here are some examples of how the commands could be implemented:
 
 Syntax: Allow users to set the syntax highlighting for the file by typing Syntax [language] in the command line. The command would highlight the file based on the language specified. For example, Syntax JavaScript would highlight the file as JavaScript code.
 

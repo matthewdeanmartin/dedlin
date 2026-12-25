@@ -39,8 +39,28 @@ REPLACE draft final
 
 - Opening a `.py` file enables richer terminal output
 - `--echo` prints cleaned-up commands as they run
-- `--blind_mode` favors spoken-friendly output and enables echoing
+- `--blind-mode` favors spoken-friendly output and enables echoing
 
 ## Command history
 
-Dedlin records command history files in `.dedlin_history`. This makes it easy to inspect or replay past editing sessions.
+Dedlin records commands, including the text you insert, in `history.ed`. This makes it easy to inspect or replay past editing sessions.
+
+| Platform | Folder |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\dedlin` |
+| Mac | `~/Library/Application Support/dedlin` |
+| Linux | `$XDG_STATE_HOME/dedlin`, or `~/.local/state/dedlin` |
+
+Set `DEDLIN_STATE_DIR` to use another folder. At 512 KB the file becomes `history.old.ed`, replacing the previous one, so history never takes more than 1 MB.
+
+If Dedlin crashes, your file is left alone and unsaved work goes to the `recovery` folder in the same place.
+
+## Untrusted users
+
+`--untrusted` limits a session to the file named on the command line. It disables `MACRO`, `EXPORT` and everything else that could touch another file, and saving under another name.
+
+```bash
+dedlin --untrusted notes.txt
+```
+
+It limits what Dedlin's own commands can do. It is not a sandbox.

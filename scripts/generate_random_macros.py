@@ -177,7 +177,6 @@ def typical():
         macro.append(make_insert())
 
     # Other kinds of insert
-    # BROWSE
     # LOREM
 
     # PUSH

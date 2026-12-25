@@ -6,7 +6,7 @@ It is scriptable, which makes it useful for find, insert, replace, delete, and r
 
 Dedlin extends on [edlin](https://en.wikipedia.org/wiki/Edlin) enough that it is not backwards compatible.
 
-I have made changes to make the app less user hostile than classic ed or edlin, but there is a `--vim_mode`
+I have made changes to make the app less user hostile than classic ed or edlin, but there is a `--vim-mode`
 where all help, warnings, feedback will be suppressed.
 
 ## Badges
@@ -54,12 +54,12 @@ Command line help
 
 ```text
 > python -m dedlin --help
-usage: dedlin [-h] [--version] [-e] [--halt-on-error] [--promptless-quit]
-              [--vim-mode] [-v] [--blind-mode] [--headless] [--dry-run]
-              [--diff]
+usage: dedlin [-h] [--version] [-e] [--halt-on-error] [--promptless-quit] [--vim-mode] [-v]
+              [--blind-mode] [--headless] [--untrusted] [--dry-run] [--diff]
               {edit,exec,macro,stream} ...
 
 Dedlin. An improved version of the edlin.
+`dedlin FILE` is short for `dedlin edit FILE`.
 
 positional arguments:
   {edit,exec,macro,stream}
@@ -74,11 +74,13 @@ options:
   --version             show program's version number and exit
   -e, --echo            Echo commands.
   --halt-on-error       End program on error.
-  --promptless-quit     Skip prompt on quit.
+  --promptless-quit     Skip prompt on quit, and discard unsaved changes.
   --vim-mode            User hostile, no feedback.
   -v, --verbose         Displaying all debugging info.
   --blind-mode          Optimize for blind users (experimental).
   --headless            Run without interactive prompts.
+  --untrusted           Only let the user change the file named on the command line.
+                        Disables EXPORT, TRANSFER, MACRO, CRASH, PRINT.
   --dry-run             Prevent actual file modification and print a unified diff to stdout instead.
   --diff                Print a unified diff of the changes made at the end of the session.
 ```
@@ -93,23 +95,21 @@ Sample session
 
 
 Editing /home/mmartin/github/dedlin/sample.txt
-? * 1i
+ * 1i
 1 INSERT
 Control C to exit insert mode
-?    1 :  cabbage
-?    2 :  bread
-?    3 :  carrots
-?    4 :  ghost peppers
-?    5 :  coffee
-?    6 :  tortillas
-?    7 :
-
-Exiting insert mode
-
-? * SORT
+   1 :  cabbage
+   2 :  bread
+   3 :  carrots
+   4 :  ghost peppers
+   5 :  coffee
+   6 :  tortillas
+   7 :
+--- Current line is 6, 6 lines total ---
+ * SORT
  SORT
 Sorted
-? * LIST
+ * LIST
 1,6 LIST
    1 : bread
    2 : cabbage
@@ -118,7 +118,7 @@ Sorted
    5 : ghost peppers
    6 : tortillas
 
-? * EXIT
+ * EXIT
 1,6 EXIT
 ```
 

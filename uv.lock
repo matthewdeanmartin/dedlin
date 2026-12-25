@@ -551,17 +551,13 @@ version = "1.20.0"
 source = { editable = "." }
 dependencies = [
     { name = "art" },
-    { name = "html2text" },
     { name = "icontract" },
-    { name = "markdown-it-py" },
     { name = "mistune", version = "2.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.15'" },
     { name = "mistune", version = "3.4.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.15'" },
+    { name = "prompt-toolkit" },
     { name = "pydantic" },
     { name = "pygments" },
     { name = "pyspellchecker" },
-    { name = "pywin32", marker = "sys_platform == 'win32'" },
-    { name = "questionary" },
-    { name = "requests" },
     { name = "rich" },
     { name = "textstat" },
 ]
@@ -591,7 +587,6 @@ dev = [
     { name = "pre-commit" },
     { name = "proselint" },
     { name = "pydoc-fork" },
-    { name = "pydoctest" },
     { name = "pyenchant" },
     { name = "pylint" },
     { name = "pytest" },
@@ -601,25 +596,19 @@ dev = [
     { name = "troml-dev-status" },
     { name = "ty" },
     { name = "types-pygments" },
-    { name = "types-pywin32" },
-    { name = "types-requests" },
 ]
 
 [package.metadata]
 requires-dist = [
     { name = "art", specifier = ">=6.1" },
-    { name = "html2text", specifier = ">=2020.1.16" },
     { name = "icontract", specifier = ">=2.6.4" },
-    { name = "markdown-it-py", specifier = ">=3.0.0" },
     { name = "mistune", marker = "python_full_version < '3.15'", specifier = "<3.0.0" },
     { name = "mistune", marker = "python_full_version >= '3.15'", specifier = ">=3.1.4" },
+    { name = "prompt-toolkit", specifier = ">=3.0.36" },
     { name = "pydantic", specifier = ">2.5.0" },
     { name = "pygments", specifier = ">=2.16.1" },
     { name = "pyspellchecker", specifier = ">=0.7.2" },
     { name = "pyttsx3", marker = "extra == 'voice'", specifier = ">=2.90" },
-    { name = "pywin32", marker = "sys_platform == 'win32'", specifier = ">=228" },
-    { name = "questionary", specifier = ">=2.0.1" },
-    { name = "requests", specifier = ">=2.31.0" },
     { name = "rich", specifier = ">=13.7.0" },
     { name = "textstat", specifier = ">=0.7.3,<1" },
 ]
@@ -645,7 +634,6 @@ dev = [
     { name = "pre-commit", specifier = ">=3.5.0" },
     { name = "proselint", specifier = ">=0.13.0" },
     { name = "pydoc-fork", specifier = ">=3.0.0" },
-    { name = "pydoctest", specifier = ">=0.1.22" },
     { name = "pyenchant", specifier = ">=3.2.2" },
     { name = "pylint" },
     { name = "pytest", specifier = ">=7.4.3" },
@@ -655,8 +643,6 @@ dev = [
     { name = "troml-dev-status", specifier = ">=0.6.0" },
     { name = "ty", specifier = ">=0.0.31" },
     { name = "types-pygments" },
-    { name = "types-pywin32", specifier = ">=311.0.0.20260408" },
-    { name = "types-requests" },
 ]
 
 [[package]]
@@ -838,15 +824,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/26/5b/fcabf6028144a8723726318b07a32c2f3314acdff6265743cf08a344b18e/hpack-4.2.0.tar.gz", hash = "sha256:0895cfa3b5531fc65fe439c05eb65144f123bf7a394fcaa56aa423548d8e45c0", size = 51300, upload-time = "2026-06-23T18:34:46.667Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/71/b4/4a9fcfb2aef6ba44d9073ecd301443aa00b3dac95de5619f2a7de7ec8a91/hpack-4.2.0-py3-none-any.whl", hash = "sha256:858ac0b02280fa582b5080d68db0899c62a80375e0e5413a74970c5e518b6986", size = 34246, upload-time = "2026-06-23T18:34:45.472Z" },
-]
-
-[[package]]
-name = "html2text"
-version = "2025.4.15"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/f8/27/e158d86ba1e82967cc2f790b0cb02030d4a8bef58e0c79a8590e9678107f/html2text-2025.4.15.tar.gz", hash = "sha256:948a645f8f0bc3abe7fd587019a2197a12436cd73d0d4908af95bfc8da337588", size = 64316, upload-time = "2025-04-15T04:02:30.045Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/1d/84/1a0f9555fd5f2b1c924ff932d99b40a0f8a6b12f6dd625e2a47f415b00ea/html2text-2025.4.15-py3-none-any.whl", hash = "sha256:00569167ffdab3d7767a4cdf589b7f57e777a5ed28d12907d8c58769ec734acc", size = 34656, upload-time = "2025-04-15T04:02:28.44Z" },
 ]
 
 [[package]]
@@ -1909,15 +1886,6 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/36/ea/c6e8e8f0dc4e8b0bcf13265d2e61a268b09688312be579b5e394ff1c6dc4/pydoc_fork-4.0.0.tar.gz", hash = "sha256:f5d2330cfb54a40deb66aeb2f439903166b8ff92bea49a5c67b9a27d80185a63", size = 88663, upload-time = "2026-12-25T01:28:07.174Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/fd/91/c23b594909ec0e0f3718fd4276f9caf07f9b6ca9891437f95a5799dce1c1/pydoc_fork-4.0.0-py3-none-any.whl", hash = "sha256:5798e2374d14bfda062f58780c53c1579a695db7ff4a6af6d90b431a65b77c15", size = 49047, upload-time = "2026-12-25T01:28:05.928Z" },
-]
-
-[[package]]
-name = "pydoctest"
-version = "0.2.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/bb/85/fbd6f09c9731cb374a4f6a2f07ae094a24dc034dcae32a3428e6fc992c5d/pydoctest-0.2.1.tar.gz", hash = "sha256:d68efde75ca17994d88801bd6081cff3459c9e8211d659dbd9068d50e21ed1f8", size = 27692, upload-time = "2024-08-28T03:35:51.54Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/5f/29/89443aaa85972ce971af63521fbac99b0ac2abfb4d7e66fdadf66af00b8b/pydoctest-0.2.1-py3-none-any.whl", hash = "sha256:8044448e3bc6471efb55443fc6a373e228f273635fb30f6f1ac97adde4be36cf", size = 41196, upload-time = "2024-08-28T03:35:50.257Z" },
 ]
 
 [[package]]
@@ -4808,18 +4776,6 @@ wheels = [
 ]
 
 [[package]]
-name = "questionary"
-version = "2.1.1"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "prompt-toolkit" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/f6/45/eafb0bba0f9988f6a2520f9ca2df2c82ddfa8d67c95d6625452e97b204a5/questionary-2.1.1.tar.gz", hash = "sha256:3d7e980292bb0107abaa79c68dd3eee3c561b83a0f89ae482860b181c8bd412d", size = 25845, upload-time = "2025-08-28T19:00:20.851Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/3c/26/1062c7ec1b053db9e499b4d2d5bc231743201b74051c973dadeac80a8f43/questionary-2.1.1-py3-none-any.whl", hash = "sha256:a51af13f345f1cdea62347589fbb6df3b290306ab8930713bfae4d475a7d4a59", size = 36753, upload-time = "2025-08-28T19:00:19.56Z" },
-]
-
-[[package]]
 name = "readchar"
 version = "4.2.2"
 source = { registry = "https://pypi.org/simple" }
@@ -5342,27 +5298,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/9e/fa/356bc603ed3a8cd08a57fcd82c41460696b3b7c630db98280069e56e4fd6/types_pygments-2.21.0.20261216.tar.gz", hash = "sha256:9c1a09f2f9258cc68d769e8b1f48eb234ec45ff7783d828a5efa68ff492ab4b1", size = 21840, upload-time = "2026-12-16T12:58:02.128Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/8c/42/3fc6b407db1e0aa9f01693fce0ce57fda1ad455fb3e9412753c4dccbd2f6/types_pygments-2.21.0.20261216-py3-none-any.whl", hash = "sha256:21d40ed87d8c7931a3e81ffaedb2bffc60d42cb794955e35ad658dbde0050b66", size = 29247, upload-time = "2026-12-16T12:58:01.188Z" },
-]
-
-[[package]]
-name = "types-pywin32"
-version = "312.0.0.20261221"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/5b/e5/77c0751d8f61d6df2797951e118755dab96afd7b762d1a2fe042838fb409/types_pywin32-312.0.0.20261221.tar.gz", hash = "sha256:2dcc105dc181748072f1f7e40b6bbaf0c509ee2906d6ebde3e66ea0a0517dcf5", size = 360773, upload-time = "2026-12-21T08:00:11.668Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/01/da/47a7bac83b48f4a3ab89fa9099fb3039f4ff07068ef84193debea4eae1c1/types_pywin32-312.0.0.20261221-py3-none-any.whl", hash = "sha256:4c97c4be842d4e490c0d63fce9413341d18fe4e24cc510065db551fe1171736d", size = 422683, upload-time = "2026-12-21T08:00:10.276Z" },
-]
-
-[[package]]
-name = "types-requests"
-version = "2.33.0.20261030"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "urllib3" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/a6/15/63ec82f647272ae3df5124def156344ab8856d29d8c4931947f1f15c003b/types_requests-2.33.0.20261030.tar.gz", hash = "sha256:42d75eb02ed0f8220904c8fc08d3129742e7fce42fd5cf706395c8bb4c0ad990", size = 25538, upload-time = "2026-10-30T07:50:39.413Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/95/35/77ed86be430bd179d34905d62cdb5ba6747c635737092088fcf03c753c61/types_requests-2.33.0.20261030-py3-none-any.whl", hash = "sha256:06cfc2e92399bf46eda78a65cd0e2203d29ebbeede78b4ab0a5922f749ce1492", size = 21450, upload-time = "2026-10-30T07:50:38.247Z" },
 ]
 
 [[package]]

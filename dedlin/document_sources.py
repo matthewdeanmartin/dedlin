@@ -1,87 +1,26 @@
 """
 Insert and edit for documents
-Allow an input prompted to be prefilled with text to be edited.
-
-Python doesn't do this out of the box and there is a different solution
-for linux than for windows.
 """
 
 from typing import Generator, Iterable
-from unittest.mock import MagicMock
 
-import questionary
+from dedlin.line_editor import LineEditor, split_pasted
 
-PROBABLY_WINDOWS_ = False
-try:
-    import readline
-
-    win32console = MagicMock()
-    STANDARD_IN = None
-except ModuleNotFoundError:
-    readline = MagicMock()  # type: ignore[assignment] # ty: ignore
-    import win32console  # type: ignore[no-redef,assignment]
-
-    PROBABLY_WINDOWS_ = True
+TEXT_EDITOR = LineEditor()
+"""Shared by INSERT and EDIT, and separate from commands so up-arrow doesn't mix the two."""
 
 
-# alternate windows: https://stackoverflow.com/a/11616477
-if PROBABLY_WINDOWS_:
-    STANDARD_IN_WINDOWS = win32console.GetStdHandle(win32console.STD_INPUT_HANDLE)
+def input_with_prefill(prompt: str, default: str = "") -> str:
+    """Show prompt and prefill input text with default value.
 
-    def input_with_prefill(prompt: str, default: str = "") -> str:
-        """Show prompt and prefill input text with default value.
+    Args:
+        prompt (str): The prompt
+        default (str): The default. Defaults to "".
 
-        Windows Version.
-
-        Args:
-            prompt (str): The prompt
-            default (str): The default. Defaults to "".
-
-        Returns:
-            str: The input
-        """
-        # ref: https://stackoverflow.com/a/5888246/33264
-        keys = []
-        for char in default:
-            evt = win32console.PyINPUT_RECORDType(win32console.KEY_EVENT)
-            evt.Char = char
-            evt.RepeatCount = 1
-            evt.KeyDown = True
-            keys.append(evt)
-
-        STANDARD_IN_WINDOWS.WriteConsoleInput(keys)
-        try:
-            return input(prompt)
-        except EOFError:
-            return default
-
-else:
-
-    def input_with_prefill(prompt: str, default: str = "") -> str:
-        """Show prompt and prefill input text with default value.
-
-        Linux/Mac Version.
-
-        Args:
-            prompt (str): The prompt
-            default (str): The default. Defaults to "".
-
-        Returns:
-            str: The input
-        """
-
-        # ref https://stackoverflow.com/a/8505387
-        def hook() -> None:
-            readline.insert_text(default)  # type: ignore
-            readline.redisplay()  # type: ignore
-
-        try:
-            readline.set_pre_input_hook(hook)  # type: ignore
-            result = input(prompt)
-            readline.set_pre_input_hook()  # type: ignore
-            return result
-        except EOFError:
-            return default
+    Returns:
+        str: The input, on one line even if several were pasted
+    """
+    return " ".join(split_pasted(TEXT_EDITOR.read(prompt, default)))
 
 
 class SimpleInputter:
@@ -98,16 +37,17 @@ class SimpleInputter:
     def generate(
         self,
     ) -> Generator[str, None, None]:
-        """Wrapper around questionary for inserting text.
+        """Get lines until the user presses Ctrl-C or Ctrl-D.
 
         Returns:
             Generator[str, None, None]: The input
         """
         while True:
-            response = questionary.text(self.prompt, default=self.default).ask(kbi_msg="Exiting insert mode")
-            if response is None:
-                break
-            yield response
+            try:
+                response = TEXT_EDITOR.read(self.prompt, self.default)
+            except KeyboardInterrupt, EOFError:
+                return
+            yield from split_pasted(response)
 
 
 class InMemoryInputter:
@@ -128,7 +68,7 @@ class InMemoryInputter:
     def generate(
         self,
     ) -> Generator[str, None, None]:
-        """Wrapper around questionary for inserting text.
+        """Yield the predefined lines.
 
         Returns:
             Generator[str, None, None]: The input
@@ -150,13 +90,15 @@ class PrefillInputter:
     def generate(
         self,
     ) -> Generator[str, None, None]:
-        """Get input from the user.
+        """Let the user edit the default text.
+
+        Yields nothing on Ctrl-C or Ctrl-D, which means leave the line alone.
 
         Returns:
             Generator[str, None, None]: The input
         """
         try:
             value = input_with_prefill(self.prompt, self.default)
-            yield value
-        except KeyboardInterrupt:
-            yield ""
+        except KeyboardInterrupt, EOFError:
+            return
+        yield value

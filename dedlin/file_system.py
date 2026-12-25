@@ -4,6 +4,7 @@ Class for reading and writing lines to disk.
 This could be document lines or macro lines.
 """
 
+import os
 from pathlib import Path
 from typing import Optional
 
@@ -45,6 +46,23 @@ def read_file(path: Optional[Path]) -> list[str]:
         return [line.rstrip("\r\n") for line in file]
 
 
+def detect_line_break(path: Path) -> str:
+    """Find the line break a file already uses, so saving doesn't change every line.
+
+    Args:
+        path (Path): The path
+
+    Returns:
+        str: The most common line break, or the platform's own if there are none
+    """
+    data = path.read_bytes() if path.exists() else b""
+    windows = data.count(b"\r\n")
+    unix = data.count(b"\n") - windows
+    if windows == unix:
+        return "\r\n" if windows else os.linesep
+    return "\r\n" if windows > unix else "\n"
+
+
 def save_and_overwrite(path: Path, lines: list[str], preferred_line_break: str) -> None:
     """Save a file and overwrite it.
 
@@ -58,29 +76,39 @@ def save_and_overwrite(path: Path, lines: list[str], preferred_line_break: str) 
     """
     if not path:
         raise TypeError("No file path")
-    with open(str(path), "w", encoding="utf-8") as file:
-        file.seek(0)
-        file.writelines(line + preferred_line_break for line in lines)
+    # Encode first. If that fails, the original is still there.
+    data = "".join(line + preferred_line_break for line in lines).encode("utf-8")
+    path.write_bytes(data)
 
 
-def export(path: Path | None, lines: list[str], preferred_line_break: str) -> None:
-    """Save a file and overwrite it.
+def export_path(path: Path) -> Path:
+    """Where the HTML version of a file goes.
 
     Args:
-        path (Path): The path
+        path (Path): The path of the document
+
+    Returns:
+        Path: The path of the HTML file
+
+    Raises:
+        ValueError: If the document is already HTML, since the export would replace it
+    """
+    if path.suffix.lower() in (".html", ".htm"):
+        raise ValueError(f"{path.name} is already HTML, exporting would overwrite it")
+    return path.with_suffix(".html")
+
+
+def export(path: Path, lines: list[str], preferred_line_break: str) -> Path:
+    """Render lines as markdown to an HTML file next to the document.
+
+    Args:
+        path (Path): The path of the document, which is not changed
         lines (list[str]): The lines
         preferred_line_break (str): The preferred line break
+
+    Returns:
+        Path: The path of the HTML file
     """
-    if not path:
-        raise TypeError("No file path")
-    if path.suffix.lower() == ".html":
-        html_name = path.rename(path.with_suffix(".html"))
-        with open(str(html_name), "w", encoding="utf-8") as file:
-            file.seek(0)
-            file.write(export_markdown(lines, preferred_line_break))
-    else:
-        # BUG: Isn't this the same as SAVE/WRITE/QUIT/EXIT?
-        with open(str(path), "w", encoding="utf-8") as file:
-            file.seek(0)
-            # TODO: make this use preferred line break
-            file.writelines(line + "\n" for line in lines)
+    target = export_path(path)
+    target.write_text(export_markdown(lines, "\n"), encoding="utf-8", newline=preferred_line_break)
+    return target

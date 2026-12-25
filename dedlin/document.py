@@ -69,7 +69,7 @@ class Document:
         self.edit_inputter = edit_inputter
         self.lines: list[str] = lines
         self.current_line: int = 1 if lines else 0
-        self.previous_lines = lines
+        self.previous_lines = lines.copy()
         self.previous_current_line = 0
         self.dirty = False
 
@@ -182,7 +182,7 @@ class Document:
             start_context = max(line_range.start, match_num - context_lines)
             end_context = min(line_range.end, match_num + context_lines)
 
-            if last_yielded > 0 and last_yielded < start_context - 1:
+            if 0 < last_yielded < start_context - 1:
                 yield 0, "---", "\n"
 
             # Avoid re-yielding lines we already yielded in overlapping contexts
@@ -203,20 +203,16 @@ class Document:
             line_range (Optional[LineRange]): The range
             parts (tuple[str, ...]): The parts
         """
-        # TODO: handle case sensitive case
-
         if not line_range:
-            line_range = LineRange(1, len(self.lines) - 1)
+            line_range = LineRange(1, 0)
+        if line_range.start > len(self.lines):
+            raise ValueError(f"Can't edit line {line_range.start}, there are only {len(self.lines)}")
 
-        end_of_range = len(self.lines) if line_range.end > len(self.lines) else line_range.end
-        self.current_line = line_range.start - 1
-        for index, line_text in zip(range(line_range.start - 1, end_of_range + 1), parts):
-            if line_text:
-                self.lines[index] = line_text
-                self.dirty = True  # this is ugly
-                self.current_line += 1
-            else:
-                break
+        self.backup()
+        for index, line_text in zip(range(line_range.start - 1, len(self.lines)), parts, strict=False):
+            self.lines[index] = line_text
+            self.dirty = True  # this is ugly
+            self.current_line = index + 1
 
     def replace(
         self,
@@ -237,18 +233,18 @@ class Document:
 
         if not line_range:
             line_range = LineRange(1, len(self.lines) - 1)
-        self.current_line = line_range.start - 1
 
-        for line_text in self.lines[line_range.to_slice()]:
+        backed_up = False
+        for line_number, line_text in enumerate(self.lines[line_range.to_slice()], start=line_range.start):
             if target in line_text:
+                if not backed_up:
+                    self.backup()
+                    backed_up = True
                 line_text = line_text.replace(target, replacement)
-                self.lines[self.current_line] = line_text
+                self.lines[line_number - 1] = line_text
                 self.dirty = True  # this is ugly
-                yield self.current_line + 1, line_text, "\n"
-            if self.current_line <= len(self.lines):
-                self.current_line += 1
-            else:
-                break
+                yield line_number, line_text, "\n"
+            self.current_line = line_number
 
     def page(self, page_size: int = 5) -> Generator[tuple[int, str, str], None, None]:
         """Display lines in pages.
@@ -297,6 +293,7 @@ class Document:
         if not line_range:
             line_range = LineRange(1, len(self.lines) - 1)
 
+        self.check_target(target_line)
         to_copy = self.lines[line_range.start - 1 : line_range.end].copy()
         # doesn't seem efficient but no obvious built-in way to do this
         self.backup()
@@ -304,6 +301,18 @@ class Document:
         self.dirty = True  # this is ugly
         self.current_line = target_line
         logger.debug(f"Copied {line_range} to {target_line}")
+
+    def check_target(self, target_line: int) -> None:
+        """Check that lines can be put at target_line.
+
+        Args:
+            target_line (int): The target line
+
+        Raises:
+            ValueError: If the target is outside the document
+        """
+        if not 1 <= target_line <= len(self.lines) + 1:
+            raise ValueError(f"Target line {target_line} is not between 1 and {len(self.lines) + 1}")
 
     def move(self, line_range: Optional[LineRange], target_line: int) -> None:
         """Move lines to target_line.
@@ -317,6 +326,7 @@ class Document:
         if line_range.start <= target_line <= line_range.end:
             raise ValueError("Cannot move lines within the same range")
 
+        self.check_target(target_line)
         to_move = self.lines[line_range.to_slice()]
 
         if not len(to_move) == line_range.count():
@@ -367,42 +377,19 @@ class Document:
 
         if not line_range:
             line_range = LineRange(1, len(self.lines) - 1)
-        self.list_doc(line_range)
-
-        # TODO: prompt for confirmation
+        if line_range.end > len(self.lines):
+            raise ValueError(
+                f"Can't delete lines {line_range.start} to {line_range.end}, there are only {len(self.lines)}"
+            )
 
         self.backup()
-        try:
-            if line_range.start == line_range.end:
-                self.lines.pop(line_range.start - 1)
-                self.dirty = True  # this is ugly
-            else:
-                for index in range(line_range.end - 1, line_range.start - 2, -1):
-                    self.lines.pop(index)
-                    self.dirty = True  # this is ugly
-        except IndexError:
-            logger.debug(f"Can't delete {line_range}")
-            return False
+        del self.lines[line_range.to_slice()]
+        self.dirty = True  # this is ugly
 
         self.current_line = min(self.current_line, len(self.lines))
 
         logger.debug(f"Deleted {line_range}")
         return True
-
-    def fill(self, line_range: LineRange, value: str) -> None:
-        """Fill lines with value.
-
-        Args:
-            line_range (LineRange): The range
-            value (str): The value
-        """
-        self.backup()
-        self.current_line = line_range.start
-        for index in range(line_range.start, line_range.end):
-            self.lines.insert(index, value)
-            self.dirty = True  # this is ugly
-            self.current_line += 1
-        logger.debug(f"Filled {line_range} with {value}")
 
     def edit(self, line_number: int) -> EditStatus:
         """Edit line.
@@ -416,11 +403,10 @@ class Document:
         Returns:
             EditStatus: The status
         """
-        self.backup()
         if line_number - 1 < 0:
             raise ValueError("Can't edit negative row.")
         if line_number - 1 >= len(self.lines):
-            raise ValueError("Can't edit row that doesn't exist.")
+            raise ValueError(f"Can't edit line {line_number}, there are only {len(self.lines)}")
 
         line_text = self.lines[line_number - 1]
 
@@ -429,12 +415,11 @@ class Document:
         # end up with a reference to a static, past state of the prompt and line number
         input_generator = self.edit_inputter.generate()
         try:
-            # does this next line have any impact? If so, all inputters need this property.
-            # self.edit_inputter.current_line = f"   {line_number} : "
+            self.edit_inputter.prompt = f"  {line_number} : "
             self.edit_inputter.default = line_text
             new_line = next(input_generator)
         except StopIteration:
-            logger.warning("Didn't get an input, nothing changed.")
+            logger.debug("Didn't get an input, nothing changed.")
             return EditStatus(can_edit_again=False, text=None, line_edited=None)
         except KeyboardInterrupt:
             logger.warning("\nCancelling out of edit, line not changed.")
@@ -444,12 +429,13 @@ class Document:
             logger.warning("\nCancelling out of edit, line not changed.")
             return EditStatus(can_edit_again=False, text=None, line_edited=None)
 
+        self.backup()
         self.lines[line_number - 1] = new_line
         self.dirty = True  # this is ugly
         self.current_line = line_number
         logger.debug(f"Edited {line_number}")
         if self.current_line >= len(self.lines):
-            logger.warning("Went beyond end of document, signalling nothing more to edit")
+            logger.debug("Went beyond end of document, signalling nothing more to edit")
             return EditStatus(can_edit_again=False, text=new_line, line_edited=self.current_line)
         return EditStatus(can_edit_again=True, text=new_line, line_edited=self.current_line)
 
@@ -461,6 +447,7 @@ class Document:
             lines (list[str]): The lines
         """
         self.backup()
+        line_number = min(line_number, len(self.lines) + 1)
         for line in lines:
             self.lines.insert(line_number - 1, line)
             self.dirty = True  # this is ugly
@@ -482,8 +469,7 @@ class Document:
         Returns:
             Phrases: The phrases
         """
-        self.backup()
-        if line_number < 0:
+        if line_number < 1:
             logger.debug("Autofixing negative line number")
             line_number = 1
         elif line_number > len(self.lines) + 1:
@@ -491,6 +477,7 @@ class Document:
             line_number = len(self.lines) + 1
 
         if phrases:
+            self.backup()
             for phrase in phrases.as_list():
                 self.lines.insert(line_number - 1, phrase)
                 self.dirty = True
@@ -501,7 +488,7 @@ class Document:
             return phrases
 
         user_input_text: Optional[str] = "GO!"
-        accumulated_lines = []
+        accumulated_lines: list[str] = []
         input_generator = self.insert_inputter.generate()
         while user_input_text is not None:
             prompt = f"  {line_number} : "
@@ -513,6 +500,8 @@ class Document:
             except StopIteration:
                 user_input_text = None
             if user_input_text is not None:
+                if not accumulated_lines:
+                    self.backup()
                 accumulated_lines.append(user_input_text)
                 self.lines.insert(line_number - 1, user_input_text)
                 self.dirty = True  # this is ugly
@@ -533,7 +522,7 @@ class Document:
         self.backup()
 
         lines_to_generate = line_range.count()
-        start_line = line_range.start
+        start_line = min(line_range.start, len(self.lines) + 1)
 
         for i in range(lines_to_generate):
             text = lorem_data.LOREM_IPSUM[i % len(lorem_data.LOREM_IPSUM)]
@@ -544,33 +533,63 @@ class Document:
         logger.debug(f"Generated {lines_to_generate} lines")
 
     def undo(self) -> None:
-        """Undo last change"""
-        self.lines = self.previous_lines
-        if self.previous_current_line < 1:
-            self.current_line = 1
-        else:
-            self.current_line = self.previous_current_line
+        """Undo last change. Undo again to bring the change back."""
+        if self.lines != self.previous_lines:
+            self.dirty = True
+        self.lines, self.previous_lines = self.previous_lines, self.lines
+        self.current_line, self.previous_current_line = self.previous_current_line, self.current_line
+        self.current_line = max(1, min(self.current_line, len(self.lines)))
         logger.debug("Undid last step")
 
-    def sort(self) -> None:
-        """Sort lines"""
+    def replace_range(self, line_range: Optional[LineRange], new_lines: list[str]) -> None:
+        """Swap a range of lines for new ones, as one change that can be undone.
+
+        Args:
+            line_range (Optional[LineRange]): The range. None means the whole document.
+            new_lines (list[str]): The new lines
+        """
         self.backup()
-        self.lines.sort()
-        self.dirty = True  # this is ugly
+        self.lines[line_range.to_slice() if line_range else slice(None)] = new_lines
+        self.dirty = self.dirty or self.lines != self.previous_lines
+
+    def get_range(self, line_range: Optional[LineRange]) -> list[str]:
+        """Copy a range of lines.
+
+        Args:
+            line_range (Optional[LineRange]): The range. None means the whole document.
+
+        Returns:
+            list[str]: The lines
+        """
+        return self.lines[line_range.to_slice() if line_range else slice(None)]
+
+    def sort(self, line_range: Optional[LineRange] = None) -> None:
+        """Sort lines
+
+        Args:
+            line_range (Optional[LineRange]): The range. Defaults to the whole document.
+        """
+        self.replace_range(line_range, sorted(self.get_range(line_range)))
         logger.debug("Sorted")
 
-    def reverse(self) -> None:
-        """Reverse lines"""
-        self.backup()
-        self.lines = list(reversed(self.lines))
-        self.dirty = True  # this is ugly
+    def reverse(self, line_range: Optional[LineRange] = None) -> None:
+        """Reverse lines
+
+        Args:
+            line_range (Optional[LineRange]): The range. Defaults to the whole document.
+        """
+        self.replace_range(line_range, self.get_range(line_range)[::-1])
         logger.debug("Reversed")
 
-    def shuffle(self) -> None:
-        """Shuffle lines"""
-        self.backup()
-        random.shuffle(self.lines)
-        self.dirty = True  # this is ugly
+    def shuffle(self, line_range: Optional[LineRange] = None) -> None:
+        """Shuffle lines
+
+        Args:
+            line_range (Optional[LineRange]): The range. Defaults to the whole document.
+        """
+        lines = self.get_range(line_range)
+        random.shuffle(lines)
+        self.replace_range(line_range, lines)
         logger.debug("Shuffled")
 
     def backup(self) -> None:

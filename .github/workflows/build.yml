@@ -1,12 +1,14 @@
 name: Build and Test
 
-on: [push]
+on:
+  push:
+  pull_request:
 
 permissions:
   contents: read
 
 jobs:
-  build:
+  check:
     runs-on: ubuntu-latest
 
     steps:
@@ -22,4 +24,27 @@ jobs:
 
     - name: Install dependencies and check
       run: uv sync --all-extras && make check
+    - name: Check documentation
+      run: make check_all_docs
 
+  # Terminals, line breaks and folders differ between platforms, so the tests run on each.
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+
+    steps:
+    - uses: actions/checkout@v7.0.1
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v7.1.0
+      with:
+        python-version: '3.14'
+    - uses: astral-sh/setup-uv@v10.4.2
+      with:
+        enable-cache: true
+
+    - name: Test
+      run: uv run pytest

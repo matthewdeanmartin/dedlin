@@ -2,22 +2,24 @@
 
 Dedlin has a few extra behaviors beyond the basic line editor workflow.
 
-## `--vim_mode`
+## `--vim-mode`
 
-This is the deliberately hostile mode. Dedlin suppresses helpful feedback, disables the normal quit safety, and tries hard not to coach the user.
+This is the deliberately hostile mode. Dedlin suppresses helpful feedback, and `QUIT`, `EXIT` and `HELP` are not editor commands.
 
 ```bash
-dedlin notes.txt --vim_mode
+dedlin notes.txt --vim-mode
 ```
 
 Use it if you want the old-school, unforgiving feel.
 
-## `--blind_mode`
+Spoiler: you leave it the way you leave vim, with `:q`, `:q!`, `:wq`, `:x`, `ZZ` or `ZQ`. Scripts are spared, since the mode only applies to interactive sessions.
+
+## `--blind-mode`
 
 This experimental mode favors speech-friendly output and turns on command echoing.
 
 ```bash
-dedlin notes.txt --blind_mode
+dedlin notes.txt --blind-mode
 ```
 
 ## Splash screen
@@ -30,4 +32,4 @@ When you open a `.py` file, Dedlin switches to a richer terminal printer instead
 
 ## History files
 
-Dedlin writes command history files into `.dedlin_history`, which is handy if you want to inspect how a session unfolded or reuse past commands.
+Dedlin logs commands to a [history file](setup.md#command-history), which is handy if you want to inspect how a session unfolded or reuse past commands.

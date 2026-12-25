@@ -35,7 +35,14 @@ Arguments after the command are split on spaces unless you quote them.
 ```text
 SEARCH walrus
 REPLACE Arctic "Polar regions"
+REPLACE don't "do not"
+REPLACE unwanted ""
 ```
+
+- Quotes only count at the start of an argument, so `don't` needs none.
+- Inside double quotes, write `\"` for a quote and `\\` for a backslash. Other backslashes are ordinary, so `C:\temp\new.ed` works.
+- Inside single quotes everything is literal.
+- `INSERT` and `EDIT` take the rest of the line as is, including any quotes.
 
 ## Display commands
 
@@ -44,6 +51,8 @@ REPLACE Arctic "Polar regions"
 | `LIST` | Show a range of lines |
 | `PAGE` | Show the next page of lines |
 | `SEARCH text` | Show matching lines |
+| `JUMPTO text` | Go to the first matching line |
+| `LOOKAROUND text` | Show matching lines with the lines around them |
 | `SPELL` | Show spelling suggestions |
 | `CURRENT` | Move the current line marker |
 
@@ -73,9 +82,9 @@ Examples:
 | --- | --- |
 | `COPY target` | Copy a range to another location |
 | `MOVE target` | Move a range to another location |
-| `SORT` | Sort the current buffer alphabetically |
-| `REVERSE` | Reverse the current buffer |
-| `SHUFFLE` | Shuffle the current buffer |
+| `SORT` | Sort a range alphabetically |
+| `REVERSE` | Reverse a range |
+| `SHUFFLE` | Shuffle a range |
 
 Examples:
 
@@ -89,7 +98,7 @@ SHUFFLE
 
 ## String-shaping commands
 
-These commands act on each line in the current buffer.
+These commands act on each line in a range, or on the whole buffer without one.
 
 | Command | What it does |
 | --- | --- |
@@ -114,14 +123,13 @@ These commands act on each line in the current buffer.
 | `SAVE` | Save the current file |
 | `WRITE` | Save the current file |
 | `EXIT` | Save and exit |
-| `QUIT` | Exit, optionally prompting to save |
-| `UNDO` | Undo the last change |
+| `QUIT` | Exit. Asks about unsaved changes, or discards them with a warning in a script |
+| `UNDO` | Undo the last change. Run it again to bring the change back |
 | `REDO` | Repeat the previous command from history |
 | `HISTORY` | Show the command history |
 | `MACRO file.ed` | Run commands from a macro file against the current session |
 | `HELP` | Show built-in help text |
-| `BROWSE url` | Fetch a page and insert its text |
-| `EXPORT` | Write the buffer back out using export logic |
+| `EXPORT` | Render the buffer as Markdown to an `.html` file next to the original |
 
 ## Comments and blank lines
 

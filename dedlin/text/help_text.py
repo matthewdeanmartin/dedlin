@@ -13,9 +13,10 @@ HELP_TEXT = """Command format: [start],[end],[repeat] [command] "[search]" "[rep
 
 1  - Edit line 1
 2INSERT - Insert at line 2
-3INSERT "hello" - Insert "hello" at line 3
+3INSERT hello - Insert hello at line 3. Quotes would be inserted too.
 2,4DELETE - Delete lines 2 to 4
 REPLACE cat dog - Replace cat with dog
+REPLACE "big cat" "" - Quote phrases with spaces, or nothing at all
 
 For more help, type
 HELP display|edit|files|data|reorder|meta|data|strings|all"""
@@ -38,7 +39,7 @@ STRINGS_HELP = """String commands
 
 FILES_HELP = """File System Commands
 [range] Split [file name] [file name] [file name]- split file into two or three files
-Quit - Exits, unless the file has been modified
+Quit - Exits, asks first if there are unsaved changes
 Exit [file name] - Saves file and exits
 Save - Saves file
 MACRO [file] - run commands from a macro file
@@ -50,6 +51,8 @@ SPECIFIC_HELP = {
 [range] Page - repeat to flip through entire document
 [range] Spell - show spelling mistakes
 [range] Search "[text]"
+[range] JumpTo "[text]" - go to the first match
+[range] LookAround "[text]" - show matches with the lines around them
 [line] Current - set current line to [line]
 """,
     "EDIT": """Edit Commands
@@ -63,14 +66,13 @@ SPECIFIC_HELP = {
 [range] Lorem - insert lorem ipsum text
 """,
     "TOOLS": """
-    [range] Browse [URL] - fetch web page as HTML, convert to text
-    EXPORT - save as markdown
+    EXPORT - convert markdown to an HTML file next to the original
     """,
     "META": """Meta Commands
 HISTORY [file] - list_doc all commands run
 MACRO [file] - run macro from the current session
-REDO - redo last command
-UNDO - undo last command that changed state
+REDO - repeat last command
+UNDO - undo last command that changed state, or undo the undo
 HELP - display this""",
     "REORDER": """Reorder Commands
 [range] Move [target line number] - move range to target
@@ -98,13 +100,13 @@ String Commands:
 [range] TITLE/SWAPCASE/CASEFOLD/CAPITALIZE/UPPER/LOWER/EXPANDTABS/RJUST [width]/LJUST [width]/CENTER [width]/RSTRIP/LSTRIP/STRIP - Various string operations
 
 File System Commands:
-Quit - Exit if no modifications
+Quit - Exit, asks first if there are unsaved changes
 Exit [file name] - Save and exit
 
 Command Categories
 DISPLAY - List, Page, Spell, Search, Current
 EDIT - Edit, Insert, Delete, Replace
-DATA - Transfer, Lorem, Browse
+DATA - Lorem
 META - HISTORY, MACRO, REDO, UNDO, HELP
 REORDER - Move, Copy, Sort, Reverse, Shuffle
 FILES - File system commands

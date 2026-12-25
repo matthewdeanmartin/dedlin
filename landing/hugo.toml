@@ -4,4 +4,4 @@ title = 'Dedlin — a line editor for the terminal'
 disableKinds = ['taxonomy', 'term', 'RSS']
 
 [params]
-  description = 'Edit by line number. Repeat changes with macros.'
+  description = 'A line editor for Windows, Mac and Linux. Edit by line number at the prompt, or run the same commands in scripts and pipes.'

@@ -13,44 +13,32 @@ class RichPrinter:
         """Set up initial state"""
         self.console = Console()
 
-    def print(self, text: str, end: Optional[str], start_line: int = 0) -> None:
-        """Syntax highlighting
+    def print(self, text: str, end: str = "\n", start_line: int = 0) -> None:
+        """Highlight document lines, and print anything else as is.
 
         Args:
             text (str): The text to print
-            end (Optional[str]): The end
-            start_line (int): The start line for numbering. Defaults to 0.
+            end (str): The end. Defaults to newline.
+            start_line (int): The line number, or 0 if this isn't a line of the document. Defaults to 0.
         """
-        if not end:
-            end = ""
-        text = "" if text is None else text
-        if text and text.endswith("\n"):
-            text = text[:-1]
-
         if start_line > 0:
-            syntax = Syntax(
-                text,
-                "python",
-                # theme="monokai",
-                line_numbers=True,
-                start_line=start_line,
-            )
-            self.console.print(syntax, end=end)
+            # Syntax always ends its own line. Without word wrap it would cut off long lines.
+            syntax = Syntax(text, "python", line_numbers=True, start_line=start_line, word_wrap=True)
+            self.console.print(syntax, end="")
         else:
-            self.console.print(text, end=end)
+            # Messages can contain [brackets], which are not markup, and paths, which should not be broken up.
+            self.console.print(text, end=end, markup=False, highlight=False, soft_wrap=True)
 
 
 rich_printer = RichPrinter()
 
 
-# pylint: disable=unused-argument
 def printer(text: Optional[str], end: str = "\n", start_line: int = 0) -> None:
     """Print text to standard out.
 
     Args:
         text (Optional[str]): The text to print
-        end (str): The end. Defaults to "\n".
+        end (str): The end. Defaults to newline.
         start_line (int): The start line. Defaults to 0.
     """
-    text = "" if text is None else text
-    rich_printer.print(text, end="", start_line=start_line)
+    rich_printer.print(text or "", end=end, start_line=start_line)

@@ -19,72 +19,123 @@ from dedlin.command_sources import (
 from dedlin.document_sources import PrefillInputter, SimpleInputter
 from dedlin.flash import title_screen
 from dedlin.logging_utils import configure_logging
-from dedlin.main import Dedlin
+from dedlin.main import HIGH_TRUST_TOOLS, Dedlin
 from dedlin.outputters import rich_output, talking_outputter
 from dedlin.outputters.plain import plain_printer
-from dedlin.ui_exit import confirm_exit
+from dedlin.utils.exceptions import DedlinException
 
 logger = logging.getLogger(__name__)
 
 
-def main() -> None:
-    """Main function."""
+SUBCOMMANDS = ("edit", "exec", "macro", "stream")
+
+
+def add_global_options(parser: argparse.ArgumentParser, is_subcommand: bool = False) -> None:
+    """Add options that work both before and after the subcommand.
+
+    Args:
+        parser (argparse.ArgumentParser): The parser
+        is_subcommand (bool): Subcommands must not reset options given earlier. Defaults to False.
+    """
+
+    def flag(*names: str, text: str) -> None:
+        """Add one on/off option.
+
+        Args:
+            *names (str): The names
+            text (str): The help text
+        """
+        default = argparse.SUPPRESS if is_subcommand else False
+        parser.add_argument(*names, action="store_true", default=default, help=text)
+
+    flag("-e", "--echo", text="Echo commands.")
+    flag("--halt-on-error", text="End program on error.")
+    flag("--promptless-quit", text="Skip prompt on quit, and discard unsaved changes.")
+    flag("--vim-mode", text="User hostile, no feedback.")
+    flag("-v", "--verbose", text="Displaying all debugging info.")
+    flag("--blind-mode", text="Optimize for blind users (experimental).")
+    flag("--headless", text="Run without interactive prompts.")
+    flag(
+        "--untrusted",
+        text="Only let the user change the file named on the command line.\n"
+        f"Disables {', '.join(command.name for command in HIGH_TRUST_TOOLS)}.",
+    )
+    flag("--dry-run", text="Prevent actual file modification and print a unified diff to stdout instead.")
+    flag("--diff", text="Print a unified diff of the changes made at the end of the session.")
+
+
+def build_parser() -> argparse.ArgumentParser:
+    """Define the command line.
+
+    Returns:
+        argparse.ArgumentParser: The parser
+    """
     parser = argparse.ArgumentParser(
-        description="Dedlin. An improved version of the edlin.", formatter_class=argparse.RawTextHelpFormatter
+        prog="dedlin",
+        description="Dedlin. An improved version of the edlin.\n`dedlin FILE` is short for `dedlin edit FILE`.",
+        formatter_class=argparse.RawTextHelpFormatter,
     )
-
     parser.add_argument("--version", action="version", version=__version__)
-
-    # Global options
-    parser.add_argument("-e", "--echo", action="store_true", help="Echo commands.")
-    parser.add_argument("--halt-on-error", action="store_true", help="End program on error.")
-    parser.add_argument("--promptless-quit", action="store_true", help="Skip prompt on quit.")
-    parser.add_argument("--vim-mode", action="store_true", help="User hostile, no feedback.")
-    parser.add_argument("-v", "--verbose", action="store_true", help="Displaying all debugging info.")
-    parser.add_argument("--blind-mode", action="store_true", help="Optimize for blind users (experimental).")
-    parser.add_argument("--headless", action="store_true", help="Run without interactive prompts.")
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="Prevent actual file modification and print a unified diff to stdout instead.",
-    )
-    parser.add_argument(
-        "--diff", action="store_true", help="Print a unified diff of the changes made at the end of the session."
-    )
-
+    add_global_options(parser)
     subparsers = parser.add_subparsers(dest="subcommand", help="Subcommands")
 
-    # Edit subcommand
-    parser_edit = subparsers.add_parser("edit", help="Start an interactive session")
+    def subcommand(name: str, text: str) -> argparse.ArgumentParser:
+        """Add a subcommand.
+
+        Args:
+            name (str): The name
+            text (str): The help text
+
+        Returns:
+            argparse.ArgumentParser: The parser of the subcommand
+        """
+        subparser = subparsers.add_parser(name, help=text, formatter_class=argparse.RawTextHelpFormatter)
+        add_global_options(subparser, is_subcommand=True)
+        return subparser
+
+    parser_edit = subcommand("edit", "Start an interactive session")
     parser_edit.add_argument("file", nargs="?", help="File to edit")
 
-    # Exec subcommand
-    parser_exec = subparsers.add_parser("exec", help="Run inline commands")
+    parser_exec = subcommand("exec", "Run inline commands")
     parser_exec.add_argument("file", help="File to edit")
-    parser_exec.add_argument("-c", "--command", action="append", required=True, help="Command to run")
+    parser_exec.add_argument("-c", "--command", action="append", required=True, help="Command to run, repeatable")
 
-    # Macro subcommand
-    parser_macro = subparsers.add_parser("macro", help="Run a macro file")
+    parser_macro = subcommand("macro", "Run a macro file")
     parser_macro.add_argument("macro_file", help="Macro file to run")
     parser_macro.add_argument("file", help="File to edit")
 
-    # Stream subcommand
-    parser_stream = subparsers.add_parser("stream", help="Read from stdin, process, write to stdout")
-    parser_stream.add_argument("-c", "--command", action="append", required=True, help="Command to run")
+    parser_stream = subcommand("stream", "Read from stdin, process, write to stdout")
+    parser_stream.add_argument("-c", "--command", action="append", required=True, help="Command to run, repeatable")
+    return parser
 
-    args, unknown = parser.parse_known_args()
 
-    # Fallback to edit if no subcommand but there's a file
+def parse_arguments(argv: list[str]) -> argparse.Namespace:
+    """Parse the command line, where the edit subcommand is optional.
+
+    Args:
+        argv (list[str]): The arguments, without the program name
+
+    Returns:
+        argparse.Namespace: The parsed arguments
+    """
+    parser = build_parser()
+    # No global option takes a value, so the first other word is the subcommand or a file.
+    first_word = next((index for index, word in enumerate(argv) if not word.startswith("-")), None)
+    if first_word is not None and argv[first_word] not in SUBCOMMANDS:
+        argv = [*argv[:first_word], "edit", *argv[first_word:]]
+    args = parser.parse_args(argv)
     if args.subcommand is None:
-        if unknown:
-            args.file = unknown[0]
-            args.subcommand = "edit"
-        else:
-            args.subcommand = "edit"
-            args.file = None
+        args.subcommand = "edit"
+        args.file = None
+    if args.subcommand == "edit" and not args.file and (args.untrusted or args.headless):
+        parser.error("--untrusted and --headless need a file name")
+    return args
 
-    _ = run(args)
-    sys.exit(0)
+
+def main() -> None:
+    """Main function."""
+    dedlin = run(parse_arguments(sys.argv[1:]))
+    sys.exit(dedlin.exit_code)
 
 
 def run(args: argparse.Namespace) -> Dedlin:
@@ -119,11 +170,11 @@ def run(args: argparse.Namespace) -> Dedlin:
         headless = True
     elif args.subcommand == "exec":
         file_name = args.file
-        commands_str = "\\n".join(args.command)
+        commands_str = "\n".join(args.command)
         the_command_generator = StringCommandGenerator(commands_str)
         headless = True
     elif args.subcommand == "stream":
-        commands_str = "\\n".join(args.command)
+        commands_str = "\n".join(args.command)
         the_command_generator = StringCommandGenerator(commands_str)
         initial_lines = sys.stdin.read().splitlines()
         headless = True
@@ -151,6 +202,7 @@ def run(args: argparse.Namespace) -> Dedlin:
         edit_document_inputter=PrefillInputter(),
         outputter=printer,
         headless=headless,
+        untrusted_user=args.untrusted,
         dry_run=args.dry_run,
         diff=args.diff,
         stream_output=(args.subcommand == "stream"),
@@ -161,26 +213,36 @@ def run(args: argparse.Namespace) -> Dedlin:
     dedlin.quit_safety = not args.promptless_quit
     dedlin.vim_mode = args.vim_mode
     dedlin.verbose = args.verbose
+    dedlin.blind_mode = args.blind_mode
 
-    while True:
-        # pylint: disable=broad-except
-        try:
-            sys.excepthook = dedlin.save_on_crash
-            dedlin.entry_point(file_name, macro_file_name, initial_lines=initial_lines)
-            if not args.vim_mode:
-                break
-        except KeyboardInterrupt:
-            confirm_exit(-1, None)
-            if not args.vim_mode:
-                break
-
-        except Exception as the_exception:
-            dedlin.save_on_crash(type(the_exception), the_exception, None)
-            print(traceback.format_exc())
-            break
-
-    dedlin.final_report()
+    # pylint: disable=broad-except
+    try:
+        dedlin.exit_code = dedlin.entry_point(file_name, macro_file_name, initial_lines=initial_lines)
+    except KeyboardInterrupt:
+        dedlin.exit_code = 130
+        report_recovery(dedlin)
+    except DedlinException as the_exception:
+        dedlin.exit_code = 1
+        print(f"dedlin: {the_exception}", file=sys.stderr)
+        report_recovery(dedlin)
+    except Exception:
+        dedlin.exit_code = 1
+        print(traceback.format_exc(), file=sys.stderr)
+        report_recovery(dedlin)
+    else:
+        dedlin.final_report()
     return dedlin
+
+
+def report_recovery(dedlin: Dedlin) -> None:
+    """After a crash, say what happened to the user's work.
+
+    Args:
+        dedlin (Dedlin): The editor that crashed
+    """
+    recovery_file = dedlin.save_recovery_copy()
+    if recovery_file:
+        print(f"Your file was not changed. Unsaved work is in {recovery_file}", file=sys.stderr)
 
 
 if __name__ == "__main__":

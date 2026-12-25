@@ -5,7 +5,7 @@ A Dedlin macro is a plain text file with one command per line.
 ## Run a macro
 
 ```bash
-dedlin walrus.txt --macro cleanup.ed
+dedlin macro cleanup.ed walrus.txt
 ```
 
 You can also run a macro from inside an active Dedlin session:
@@ -14,11 +14,7 @@ You can also run a macro from inside an active Dedlin session:
 MACRO cleanup.ed
 ```
 
-For unattended runs, add headless mode:
-
-```bash
-dedlin walrus.txt --headless --macro cleanup.ed
-```
+That run is always [headless](headless.md), so it never stops to ask anything.
 
 ## Macro file format
 
@@ -51,7 +47,7 @@ SAVE
 
 - Start by recording a small manual session and turning it into a macro
 - Prefer explicit ranges over relying on the current line
-- End with `SAVE` or `EXIT` if the macro should persist changes
+- End with `SAVE` or `EXIT` if the macro should persist changes. `QUIT` discards them, with a warning
 - Nested macros resolve relative paths from the currently running macro file
 - Dedlin stops nested macros after 3 active macro levels
 - Recursive macro calls are rejected

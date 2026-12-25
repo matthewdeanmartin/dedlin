@@ -6,12 +6,11 @@ from dedlin.command_sources import InMemoryCommandGenerator
 from dedlin.document import Document
 from dedlin.document_sources import InMemoryInputter
 from dedlin.main import Dedlin
-from tests.fakes import fake_edit, fake_input
 
 
 def test_lorem_bug_repro():
     """LOREM command should be able to generate more than 20 lines."""
-    doc = Document(fake_input, fake_edit, [])
+    doc = Document(InMemoryInputter([]), InMemoryInputter([]), [])
     # 1,50 LOREM should generate 50 lines
     doc.lorem(LineRange(start=1, offset=49))
     assert len(doc.lines) == 50
@@ -19,7 +18,7 @@ def test_lorem_bug_repro():
 
 def test_search_bug_repro():
     """SEARCH command should display correct line numbers."""
-    doc = Document(fake_input, fake_edit, ["apple", "banana", "cherry", "apple pie"])
+    doc = Document(InMemoryInputter([]), InMemoryInputter([]), ["apple", "banana", "cherry", "apple pie"])
     results = list(doc.search(LineRange(1, 3), "apple"))
     line_numbers = [str(r[0]) for r in results]
     assert line_numbers == ["1", "4"]
@@ -44,10 +43,11 @@ def test_move_command_bug_repro(tmp_path: Path):
             inputter=InMemoryCommandGenerator(commands),
             insert_document_inputter=InMemoryInputter([]),
             edit_document_inputter=InMemoryInputter([]),
-            outputter=lambda x, y="": None,
+            outputter=lambda text, end="", start_line=0: None,
         )
         app.entry_point(file_name=str(p))
         # Moving line 1 to position 3: ["line 2", "line 1", "line 3"]
+        assert app.doc is not None
         assert app.doc.lines == ["line 2", "line 1", "line 3"]
     finally:
         if p.exists():
@@ -67,33 +67,15 @@ def test_read_file_crlf_bug_repro(tmp_path: Path):
             p.unlink()
 
 
-def test_save_without_filename_crash_repro():
-    """Dedlin should not crash when saving without a filename in headless mode."""
-    commands = [
-        Command(Commands.SAVE),
-        Command(Commands.EXIT),
-    ]
-    # Headless mode requires a filename at entry_point if none in constructor,
-    # but the bug was that SAVE would try to use self.file_path which might be None.
-    # Actually, entry_point(file_name=None) in headless mode raises TypeError.
-    # So the "save without filename" crash is when we ARE in headless but forgot to provide it?
-    # No, the user said "Launch with dedlin, no file name, and try to save and it blows up."
-
+def test_save_without_filename_crash_repro(monkeypatch):
+    """Launch without a file name, save, and give no name when asked."""
+    said = []
+    monkeypatch.setattr("builtins.input", lambda _: "")
     app = Dedlin(
-        inputter=InMemoryCommandGenerator(commands),
+        inputter=InMemoryCommandGenerator([Command(Commands.SAVE), Command(Commands.EXIT)]),
         insert_document_inputter=InMemoryInputter([]),
         edit_document_inputter=InMemoryInputter([]),
-        outputter=lambda x, y="": None,
-        headless=False,  # Let's test non-headless first to see if it prompts or crashes
+        outputter=lambda text, end="", start_line=0: said.append(text),
     )
-
-    # Mocking input() to avoid hang
-    import builtins
-
-    original_input = builtins.input
-    builtins.input = lambda _: ""  # Return empty string for filename
-    try:
-        app.entry_point()
-    finally:
-        builtins.input = original_input
-    # Should not crash
+    assert app.entry_point() == 0
+    assert said.count("No file name specified, can't save") == 2

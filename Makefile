@@ -9,39 +9,69 @@ uv.lock: pyproject.toml
 	@echo "Installing dependencies"
 	@uv sync --all-extras
 
-# tests can't be expected to pass if dependencies aren't installed.
-# tests are often slow and linting is fast, so run tests on linted code.
-test: pylint bandit uv.lock
-	@echo "Running unit tests"
-	# $(VENV) python -m unittest discover
-	$(VENV) py.test tests --cov=dedlin --cov-report=html --cov-fail-under 50
+# `make check` is what CI runs. Nothing in it modifies files, so nothing in it can hide a
+# problem by fixing it. `make fix` is the one that modifies files.
+.PHONY: check
+check: format-check ruff mypy ty pylint bandit deptry metadata-sync-check test
+	@echo "All checks passed"
 
-
-isort:  
-	@echo "Formatting imports"
-	$(VENV) isort .
-
-black:  isort 
-	@echo "Formatting code"
+.PHONY: fix
+fix: isort black
 	$(VENV) metametameta pep621
-	$(VENV) black dedlin --exclude .venv
-	$(VENV) black tests --exclude .venv
-	$(VENV) black scripts --exclude .venv
+	$(VENV) ruff check --fix dedlin tests scripts
+	$(VENV) mdformat $(MARKDOWN)
 
-pre-commit:  isort black
+# The threshold is fail_under in pyproject.toml
+.PHONY: test
+test: uv.lock
+	@echo "Running unit tests"
+	$(VENV) pytest --cov --cov-report=term --cov-report=html
+
+.PHONY: isort
+isort:
+	@echo "Formatting imports"
+	$(VENV) isort dedlin tests scripts
+
+.PHONY: black
+black: isort
+	@echo "Formatting code"
+	$(VENV) black dedlin tests scripts
+
+.PHONY: format-check
+format-check:
+	@echo "Checking formatting"
+	$(VENV) isort --check-only dedlin tests scripts
+	$(VENV) black --check dedlin tests scripts
+
+.PHONY: pre-commit
+pre-commit: isort black
 	@echo "Pre-commit checks"
 	$(VENV) pre-commit run --all-files
 
-bandit:  
+.PHONY: bandit
+bandit:
 	@echo "Security checks"
-	$(VENV)  bandit dedlin -r
+	$(VENV) bandit --quiet --recursive dedlin
 
 .PHONY: pylint
-pylint:  isort black 
+pylint:
 	@echo "Linting with pylint"
-	$(VENV) pylint dedlin --fail-under 9.7
+	$(VENV) pylint dedlin
 
-check: test pylint bandit
+.PHONY: mypy
+mypy:
+	@echo "Type checking with mypy"
+	$(VENV) mypy
+
+.PHONY: ty
+ty:
+	@echo "Type checking with ty"
+	$(VENV) ty check
+
+.PHONY: ruff
+ruff:
+	@echo "Linting with ruff"
+	$(VENV) ruff check dedlin tests scripts
 
 # -- Python 3.15 trial run ---------------------------------------------------
 # Uses a dedicated venv so the normal .venv is never clobbered.
@@ -81,16 +111,18 @@ docker:
 docker-run:
 	bash ./scripts/docker_run.sh --version
 
+.PHONY: check_docs
 check_docs:
-	$(VENV) interrogate dedlin --verbose
-	$(VENV) pydoctest --config .pydoctest.json | grep -v "__init__" | grep -v "__main__" | grep -v "Unable to parse"
+	$(VENV) interrogate --fail-under 95 dedlin
 
 make_docs:
 	pdoc dedlin --html -o docs --force
 
+MARKDOWN := README.md CHANGELOG.md docs
+
+.PHONY: check_md
 check_md:
-	$(VENV) mdformat README.md docs/*.md
-	$(VENV) markdownlint README.md --config .markdownlintrc
+	$(VENV) mdformat --check $(MARKDOWN)
 
 .PHONY: linkcheck
 linkcheck:
@@ -107,16 +139,13 @@ spellcheck-enchant:
 	@echo "Running spellcheck with pyenchant (via pylint)"
 	$(VENV) pylint dedlin --enable C0401,C0402,C0403 --rcfile=.pylintrc_spell
 
+.PHONY: check_spelling
 check_spelling:
-	$(VENV) pylint dedlin --enable C0402 --rcfile=.pylintrc_spell
-	$(VENV) codespell README.md --ignore-words=private_dictionary.txt
-	$(VENV) codespell dedlin --ignore-words=private_dictionary.txt
+	$(VENV) codespell README.md docs dedlin --skip "*.pyc,*lorem_data.py,*/.dedlin_history" --ignore-words=private_dictionary.txt
 
 check_changelog:
 	# pipx install keepachangelog-manager
 	$(VENV) kaclm validate
-
-check_all: check_docs check_md check_spelling check_changelog
 
 .PHONY: deptry
 deptry:
@@ -129,22 +158,18 @@ metadata-sync-check:
 	@echo "Checking generated metadata is in sync"
 	$(VENV) metametameta sync-check
 
-.PHONY: version-check
-version-check:
-	@echo "Checking version sources and PyPI ordering"
-	$(VENV) metametameta sync-check
-
+# Advisory. It goes by test and release signals, but how stable Dedlin is remains a human decision.
 .PHONY: dev-status-check
 dev-status-check:
 	@echo "Verifying Development Status classifier"
 	uvx --from troml-dev-status troml-dev-status validate .
 
+# Same checks as workflow-lint.yml. Needs: gh extension install github/gh-actions-lock
 .PHONY: gha-validate
 gha-validate:
 	@echo "Validating GitHub Actions workflows"
-	$(VENV) python -c "import pathlib, yaml; [yaml.safe_load(p.read_text(encoding='utf-8')) for p in pathlib.Path('.github/workflows').glob('*.yml')]; print('YAML parse OK')"
-	$(VENV) python -c "from pathlib import Path; import yaml; data=yaml.safe_load(Path('.github/workflows/publish_to_pypi.yml').read_text(encoding='utf-8')); build_steps=data['jobs']['build']['steps']; publish_steps=data['jobs']['pypi-publish']['steps']; up=next(s for s in build_steps if s.get('uses','').startswith('actions/upload-artifact@')); down=next(s for s in publish_steps if s.get('uses','').startswith('actions/download-artifact@')); assert up['with']['name']==down['with']['name']=='packages'; assert up['with']['path']==down['with']['path']=='dist/'; print('Artifact handoff OK:', up['uses'], '->', down['uses'])"
-	uvx zizmor --no-progress --no-exit-codes .
+	gh actions-lock --verify
+	uvx zizmor==1.33.1 --offline --min-confidence medium .github/workflows
 
 .PHONY: gha-pin
 gha-pin:
@@ -155,38 +180,18 @@ gha-pin:
 gha-upgrade: gha-pin gha-validate
 	@echo "GitHub Actions upgrade complete"
 
-check_all_docs: check_docs check_md check_spelling check_changelog
-
-.PHONY: check-all-docs
-check-all-docs: check_all_docs
+.PHONY: check_all_docs
+check_all_docs: check_docs check_md check_spelling check_changelog linkcheck
 
 .PHONY: prerelease
-prerelease: metadata-sync-check version-check dev-status-check check-all-docs test
+prerelease: check check_all_docs
 	@echo "Pre-release checks complete"
-
-.PHONY: prerelease-llm
-prerelease-llm: metadata-sync-check version-check dev-status-check test-llm
-	@echo "Quiet pre-release checks complete"
-
-.PHONY: ty
-ty:
-	@echo "Running ty"
-	$(VENV) ty check dedlin
-
-.PHONY: ruff
-ruff:
-	@echo "Running ruff check"
-	$(VENV) ruff check dedlin
 
 # ── Dogfooding targets (independent, not wired into check) ───────────────────
 
 .PHONY: dev-status
 dev-status:
 	@uv run troml-dev-status validate .
-
-.PHONY: prerelease-check
-prerelease-check: version-check dev-status
-	@echo "Pre-release checks passed."
 
 .PHONY: dont-be-lazy
 dont-be-lazy:

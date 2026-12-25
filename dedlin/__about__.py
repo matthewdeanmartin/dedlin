@@ -21,18 +21,14 @@ __requires_python__ = ">=3.14"
 __keywords__ = ["editor", "edlin", "line editor"]
 __status__ = "4 - Beta"
 __dependencies__ = [
-    "questionary>=2.0.1",
+    "prompt_toolkit>=3.0.36",
     "rich>=13.7.0",
     "icontract>=2.6.4",
     "pydantic>2.5.0",
     "pyspellchecker>=0.7.2",
     "textstat>=0.7.3,<1",
     "pygments>=2.16.1",
-    "html2text>=2020.1.16",
-    "requests>=2.31.0",
     "art>=6.1",
     "mistune<3.0.0; python_version < '3.15'",
     "mistune>=3.1.4; python_version >= '3.15'",
-    "markdown-it-py>=3.0.0",
-    "pywin32>=228; sys_platform == 'win32'",
 ]

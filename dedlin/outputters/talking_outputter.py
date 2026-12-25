@@ -1,44 +1,51 @@
 """Make text editor hypothetically usable while blind."""
 
+import importlib
 import logging
-from typing import Optional
+from typing import Any, Optional
 
-try:
-    import pyttsx3  # type: ignore[import-not-found] # ty: ignore
-except (ImportError, RuntimeError):
-    pyttsx3 = None
+from dedlin.outputters.plain import plain_printer
 
 logger = logging.getLogger(__name__)
 
+NO_VOICE = (
+    "Can't speak, so here is text for your screen reader instead. For speech, install dedlin with the voice extra."
+)
+
 
 class TalkingPrinter:
-    """ "Make the output of the program more readable."""
+    """Speak, or show text when speech isn't available. Never say nothing."""
 
     def __init__(self) -> None:
-        """Set up initial state"""
-        if pyttsx3 is not None:
-            try:
-                self.engine = pyttsx3.init()
-            except Exception:
-                self.engine = None
-        else:
-            self.engine = None
+        """Set up initial state. The voice only starts when there is something to say."""
+        self.engine: Any = None
+        self.started = False
 
-    # pylint:  disable=unused-argument
-    def print(self, text: str, end: Optional[str], start_line: int = 0) -> None:
+    def start(self) -> None:
+        """Try to start the voice, and say so if there is none"""
+        self.started = True
+        # pylint: disable=broad-except
+        try:
+            self.engine = importlib.import_module("pyttsx3").init()
+        except Exception as error:
+            # Either pyttsx3 isn't installed, or it is and the computer has no voices.
+            logger.info("No voice: %s", error)
+            plain_printer(NO_VOICE)
+
+    def print(self, text: str, end: str = "\n", start_line: int = 0) -> None:
         """Speak.
 
         Args:
             text (str): The text to print
-            end (Optional[str]): The end
+            end (str): The end, for text that is shown. Defaults to newline.
             start_line (int): The start line. Defaults to 0.
         """
+        if not self.started:
+            self.start()
         if self.engine is None:
-            logger.warning("No pyttsx3 installed, cannot speak")
+            plain_printer(text, end=end, start_line=start_line)
             return
-        if start_line > 0:
-            text = f"line {start_line}: {text}"
-        self.engine.say(text)
+        self.engine.say(f"line {start_line}: {text}" if start_line > 0 else text)
         self.engine.runAndWait()
 
 
@@ -50,8 +57,7 @@ def printer(text: Optional[str], end: str = "\n", start_line: int = 0) -> None:
 
     Args:
         text (Optional[str]): The text to print
-        end (str): The end. Defaults to "\n".
+        end (str): The end. Defaults to newline.
         start_line (int): The start line. Defaults to 0.
     """
-    text = "" if text is None else text
-    talking_printer.print(text, end=end, start_line=start_line)
+    talking_printer.print(text or "", end=end, start_line=start_line)
