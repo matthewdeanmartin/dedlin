@@ -81,4 +81,5 @@ repos:
         hooks:
             -   id: mdformat
                 # Hugo front matter. mdformat turns it into a heading.
-                exclude: ^landing/
+                # kaclm owns the format of the changelog.
+                exclude: ^(landing/|CHANGELOG\.md$)

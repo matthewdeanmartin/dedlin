@@ -103,14 +103,6 @@ check315: test315
 publish:
 	rm -rf dist && $(VENV) uv build
 
-.PHONY: docker
-docker:
-	docker build -t dedlin -f Dockerfile_local .
-
-.PHONY: docker-run
-docker-run:
-	bash ./scripts/docker_run.sh --version
-
 .PHONY: check_docs
 check_docs:
 	$(VENV) interrogate --fail-under 95 dedlin
@@ -118,7 +110,8 @@ check_docs:
 make_docs:
 	pdoc dedlin --html -o docs --force
 
-MARKDOWN := README.md CHANGELOG.md docs
+# Not CHANGELOG.md: kaclm formats that its own way at each release, and check_changelog validates it.
+MARKDOWN := README.md docs
 
 .PHONY: check_md
 check_md:

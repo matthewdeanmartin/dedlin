@@ -1,6 +1,6 @@
 # Installation
 
-Dedlin requires **Python 3.13 or newer**.
+Dedlin requires **Python 3.14 or newer**.
 
 ## Install as a user tool
 
@@ -25,14 +25,6 @@ dedlin notes.txt
 ```
 
 If the file does not exist yet, Dedlin creates it for you.
-
-## Docker
-
-You can also run the published container image:
-
-```powershell
-docker run --rm -it -v "${PWD}/:/app" ghcr.io/matthewdeanmartin/dedlin:latest file.txt
-```
 
 ## CLI options
 

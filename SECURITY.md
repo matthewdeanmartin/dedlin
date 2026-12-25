@@ -16,8 +16,8 @@ are using the latest release to receive security patches.
 
 | Version | Supported |
 |---------|----------------------|
-| `1.x.x` | :white_check_mark: |
-| `< 1.0` | :x: |
+| `2.x.x` | :white_check_mark: |
+| `< 2.0` | :x: |
 
 ## Reporting a Vulnerability
 
@@ -71,57 +71,8 @@ dependency* (a dependency of one of our dependencies) has a known vulnerability,
 
 ## Secure Usage Recommendations
 
-This tool is designed to analyze code and metadata from local files and public package indexes. It does not execute any
-code from the repositories it analyzes. However, for maximum safety and isolation, you should run all tools
-inside a container.
+Dedlin reads and writes files with your permissions, and does not use the network. A macro can change any file you can,
+so read macros from other people before running them.
 
-### Running with Docker
-
-You can containerize this application to isolate it from your host system. Here is a sample `Dockerfile` you can use as
-a starting point:
-
-```dockerfile
-# Use a minimal, secure base image
-FROM python:3.13-slim
-
-# Install uv
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
-
-# Set a working directory
-WORKDIR /app
-
-# Create a non-root user for security
-RUN useradd --create-home appuser
-RUN chown appuser:appuser /app
-USER appuser
-
-# Copy only the necessary files for installation
-COPY --chown=appuser:appuser pyproject.toml uv.lock* ./
-
-# Install dependencies
-RUN uv sync --frozen --no-dev --no-install-project
-
-# Copy the application source code
-COPY --chown=appuser:appuser . .
-
-# Install the project
-RUN uv sync --frozen --no-dev
-
-# Set the entrypoint to run the tool
-ENTRYPOINT ["uv", "run", "dedlin"]
-CMD ["--help"]
-```
-
-**To build and run this container:**
-
-```bash
-# Build the image
-docker build -t dedlin .
-
-# Run the tool against a local repository mounted into the container
-# This command mounts your current directory into /data inside the container
-docker run --rm -v "$(pwd):/data" dedlin /data
-```
-
-This approach ensures the tool only has access to the repository you explicitly provide and cannot interfere with other
-parts of your system.
+`--untrusted` limits a session to the file named on the command line. It restricts Dedlin's own commands. It is not a
+sandbox, so use your operating system's tools if you need real isolation.

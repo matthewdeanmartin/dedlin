@@ -33,13 +33,6 @@ Or use `pipx`:
 pipx install dedlin
 ```
 
-Run pre-built image with docker. Painful, but you're using an edlin clone, so that is what you're looking for.
-
-```powershell
-# This is should work in powershell or linux bash. Not windows git-bash.
-docker run --rm -it -v "${PWD}/:/app"  ghcr.io/matthewdeanmartin/dedlin:latest file.txt
-```
-
 ## Usage
 
 Launch and edit file_name.txt

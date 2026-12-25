@@ -28,6 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - **Breaking:** BROWSE, along with the html2text and requests dependencies.
+- **Breaking:** The Docker image and everything for building it. Install with uv or pipx, or build your own image.
 - The unused `file_converters` module and the markdown-it-py dependency.
 
 ### Fixed
