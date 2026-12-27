@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "tag": "v2.0.0",
+  "version": "2.0.0",
+  "base_sha": "43860f22faf0e088893fa79658221d6cc77dc33a",
+  "component": "default",
+  "repository": "matthewdeanmartin/dedlin",
+  "release_id": null,
+  "tag_sha": "",
+  "changelog": "CHANGELOG.md",
+  "version_files": [
+    "pyproject.toml",
+    "dedlin/__about__.py",
+    "uv.lock"
+  ]
+}
