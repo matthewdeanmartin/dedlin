@@ -8,7 +8,7 @@ authors = [
 license = { text = "MIT" }
 readme = "README.md"
 requires-python = ">=3.14"
-keywords = ["editor", "edlin", "line editor", ]
+keywords = ["edlin", "line-editor", "text-editor", "scripting", "retrocomputing"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Intended Audience :: Developers",
@@ -17,6 +17,7 @@ classifiers = [
     "Programming Language :: Python",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
+    "Topic :: Text Editors",
 ]
 dependencies = [
     "prompt_toolkit>=3.0.36",
