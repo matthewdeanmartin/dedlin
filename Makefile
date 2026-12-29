@@ -162,7 +162,7 @@ dev-status-check:
 gha-validate:
 	@echo "Validating GitHub Actions workflows"
 	gh actions-lock --verify
-	uvx zizmor==1.33.1 --offline --min-confidence medium .github/workflows
+	uvx zizmor==1.33.1 --offline .github/workflows
 
 .PHONY: gha-pin
 gha-pin:
